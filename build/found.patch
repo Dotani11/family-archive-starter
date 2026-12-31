@@ -289,7 +289,7 @@ index 8eccdd8..3c86b14 100644
  		animation: spin 0.9s linear infinite;
  	}
 diff --git a/apps/web/src/lib/components/Lifelines.svelte b/apps/web/src/lib/components/Lifelines.svelte
-index 9d9daf8..d472662 100644
+index 9d9daf8..2df5241 100644
 --- a/apps/web/src/lib/components/Lifelines.svelte
 +++ b/apps/web/src/lib/components/Lifelines.svelte
 @@ -14,6 +14,7 @@
@@ -300,6 +300,24 @@ index 9d9daf8..d472662 100644
  
  	interface Props {
  		/**
+@@ -39,7 +40,7 @@
+ 	interface Life {
+ 		person: PublicPerson;
+ 		name: string;
+-		/** Drawn extent in years. A life with one known date is a short dashed stub. */
++		/** Drawn extent in years. A life with one known date is a short line fading towards the unknown end. */
+ 		from: number;
+ 		to: number;
+ 		known: 'both' | 'birth' | 'death';
+@@ -99,7 +100,7 @@
+ 	const PAD_BOTTOM = 28;
+ 	/** A small tree keeps an open rhythm instead of stretching five lives over the plate. */
+ 	const MAX_PITCH = 22;
+-	const STUB = 9;
++	const STUB = 40;
+ 
+ 	let w = $state(0);
+ 	let h = $state(0);
 @@ -278,7 +279,7 @@
  <svelte:window onpointerdown={onWindowPointerDown} />
  
@@ -320,7 +338,34 @@ index 9d9daf8..d472662 100644
  					onpointerdown={(e) => (lastPointer = e.pointerType)}
  					onpointermove={(e) => {
  						if (e.pointerType === 'mouse') {
-@@ -371,7 +374,7 @@
+@@ -311,6 +314,17 @@
+ 						{/each}
+ 						<line class="base" x1={0} x2={w} y1={h - PAD_BOTTOM + 0.5} y2={h - PAD_BOTTOM + 0.5} />
+ 					</g>
++					<defs>
++						<!-- userSpaceOnUse: a flat line has no box of its own for a gradient to fill. -->
++						{#each lives as life, i (life.person.id)}
++							{#if life.known !== 'both'}
++								<linearGradient id="fade-{i}" gradientUnits="userSpaceOnUse" x1={life.known === 'birth' ? x1(life) : x2(life)} x2={life.known === 'birth' ? x2(life) : x1(life)} y1="0" y2="0">
++									<stop offset="0" stop-color="var(--ink)" />
++									<stop offset="1" stop-color="var(--ink)" stop-opacity="0" />
++								</linearGradient>
++							{/if}
++						{/each}
++					</defs>
+ 					<g class="lives" style:--weight="{weight}px">
+ 						{#each lives as life, i (life.person.id)}
+ 							<line
+@@ -319,7 +333,7 @@
+ 								x2={x2(life)}
+ 								y1={y(i)}
+ 								y2={y(i)}
+-								stroke-dasharray={life.known === 'both' ? undefined : '2 2'}
++								style:stroke={life.known === 'both' || i === active ? undefined : `url(#fade-${i})`}
+ 								style:--o={OPACITY[life.conf.bars]}
+ 							/>
+ 						{/each}
+@@ -371,7 +385,7 @@
  							onclick={() => ui.openPerson(activeLife.person.id, { expand: true })}
  						>
  							{@render tipBody()}
@@ -2776,7 +2821,7 @@ index 25f3b32..eff8fd3 100644
  		{/if}
  	</div>
 diff --git a/apps/web/src/lib/components/views/OverviewView.svelte b/apps/web/src/lib/components/views/OverviewView.svelte
-index cd58b00..8390534 100644
+index cd58b00..8b683d8 100644
 --- a/apps/web/src/lib/components/views/OverviewView.svelte
 +++ b/apps/web/src/lib/components/views/OverviewView.svelte
 @@ -12,6 +12,7 @@
@@ -2889,7 +2934,7 @@ index cd58b00..8390534 100644
  						</button>
  					{/if}
  				</div>
-@@ -148,9 +159,9 @@
+@@ -148,9 +159,10 @@
  
  		{#if lifelinesDrawn}
  			<p class="key" aria-hidden="true">
@@ -2897,12 +2942,13 @@ index cd58b00..8390534 100644
 -				<span class="weights"><i></i><i></i><i></i>Darker is better proven</span>
 -				{#if hasNotable}<span><i class="ln ln--blue"></i>Historically significant</span>{/if}
 +				<span><i class="ln"></i>{t('One life each, birth to death')}</span>
++				<span><i class="ln ln--fade"></i>{t('Fading line: only one year is known')}</span>
 +				<span class="weights"><i></i><i></i><i></i>{t('Darker is better proven')}</span>
 +				{#if hasNotable}<span><i class="ln ln--blue"></i>{t('Historically significant')}</span>{/if}
  			</p>
  		{/if}
  	</div>
-@@ -160,12 +171,12 @@
+@@ -160,12 +172,12 @@
  		<section class="band">
  			<div class="col">
  				<header class="head">
@@ -2918,7 +2964,7 @@ index cd58b00..8390534 100644
  						{/if}
  					</p>
  				</header>
-@@ -178,7 +189,9 @@
+@@ -178,7 +190,9 @@
  								data-grade={row.grade}
  								style:flex-grow={row.count}
  								title="{GRADE_LABEL[row.grade]} · {fmtInt(row.count)}"
@@ -2929,7 +2975,7 @@ index cd58b00..8390534 100644
  								onclick={() => filterByGrade(row.grade)}
  							></button>
  						{/each}
-@@ -220,9 +233,9 @@
+@@ -220,9 +234,9 @@
  			{#if hasSignificance}
  				<div class="col">
  					<header class="head">
@@ -2941,7 +2987,7 @@ index cd58b00..8390534 100644
  							{#each TIERS as t (t)}
  								{#if tierNodes[t].length > 0}
  									<button
-@@ -234,7 +247,7 @@
+@@ -234,7 +248,7 @@
  										aria-controls="tier-panel"
  										tabindex={tier === t ? 0 : -1}
  										title="{TIER_META[t].plural}: {TIER_META[t].note}"
@@ -2950,7 +2996,7 @@ index cd58b00..8390534 100644
  										onclick={() => (pickedTier = t)}
  									>
  										<TierMark tier={t} size={9} />
-@@ -256,7 +269,7 @@
+@@ -256,7 +270,7 @@
  											{#if portrait && tier === 1}<Portrait item={portrait} size={44} />{/if}
  											<span class="person-body">
  												<span class="person-name serif">{cleanName(node.person.displayName)}</span>
@@ -2959,7 +3005,7 @@ index cd58b00..8390534 100644
  											</span>
  											<span class="person-meta">
  												<span class="num">{genLabel(node.person.generation)} · {lifespan(node.person)}</span>
-@@ -268,7 +281,7 @@
+@@ -268,7 +282,7 @@
  							</ol>
  							{#if tierNodes[tier].length > shown.length}
  								<button type="button" class="more" onclick={() => ledgerForTier(tier)}>
@@ -2968,7 +3014,7 @@ index cd58b00..8390534 100644
  									<Icon name="arrow-right" size={13} />
  								</button>
  							{/if}
-@@ -284,9 +297,9 @@
+@@ -284,9 +298,9 @@
  				{#if journeys.length > 0}
  					<div class="col">
  						<header class="head">
@@ -2980,7 +3026,7 @@ index cd58b00..8390534 100644
  							</button>
  						</header>
  						<ol class="rows">
-@@ -299,13 +312,13 @@
+@@ -299,13 +313,13 @@
  											<span class="truncate">{shortPlace(c.toLabel, 2)}</span>
  										</span>
  										<span class="num corridor-meta">
@@ -2996,7 +3042,7 @@ index cd58b00..8390534 100644
  										</span>
  									</button>
  								</li>
-@@ -317,9 +330,9 @@
+@@ -317,9 +331,9 @@
  				{#if mysteries.length > 0}
  					<div class="col">
  						<header class="head">
@@ -3008,7 +3054,7 @@ index cd58b00..8390534 100644
  							</button>
  						</header>
  						<ul class="rows">
-@@ -337,7 +350,7 @@
+@@ -337,7 +351,7 @@
  										class="btn btn--sm clue"
  										onclick={() => ui.openIntake('submit-document', { personId: m.personId, mysteryId: m.id })}
  									>
@@ -3017,7 +3063,7 @@ index cd58b00..8390534 100644
  									</button>
  								</li>
  							{/each}
-@@ -349,14 +362,14 @@
+@@ -349,14 +363,14 @@
  
  		<footer class="foot">
  			<p>
@@ -3035,7 +3081,7 @@ index cd58b00..8390534 100644
  				</p>
  			{/if}
  		</footer>
-@@ -378,40 +391,36 @@
+@@ -378,40 +392,36 @@
  		flex-direction: column;
  		max-width: 1680px;
  		margin: 0 auto;
@@ -3091,7 +3137,7 @@ index cd58b00..8390534 100644
  	}
  	.bare .intro {
  		max-width: 760px;
-@@ -420,14 +429,14 @@
+@@ -420,14 +430,14 @@
  	h1 {
  		font-family: var(--font-serif);
  		font-optical-sizing: auto;
@@ -3108,7 +3154,7 @@ index cd58b00..8390534 100644
  		font-size: clamp(17px, 1.4cqw, 19.5px);
  		line-height: 1.46;
  		color: var(--ink);
-@@ -442,7 +451,7 @@
+@@ -442,7 +452,7 @@
  		display: flex;
  		flex-wrap: wrap;
  		gap: 10px;
@@ -3117,7 +3163,17 @@ index cd58b00..8390534 100644
  	}
  
  	.key {
-@@ -472,7 +481,7 @@
+@@ -465,6 +475,9 @@
+ 		height: 1px;
+ 		background: var(--ink);
+ 	}
++	.ln--fade {
++		background: linear-gradient(to right, transparent, var(--ink));
++	}
+ 	.ln--blue {
+ 		height: 2.5px;
+ 		background: var(--accent);
+@@ -472,7 +485,7 @@
  	.weights i {
  		width: 11px;
  		height: 1.5px;
@@ -3126,7 +3182,7 @@ index cd58b00..8390534 100644
  		background: var(--ink);
  	}
  	.weights i:nth-child(1) {
-@@ -482,7 +491,7 @@
+@@ -482,7 +495,7 @@
  		opacity: 0.5;
  	}
  	.weights i:nth-child(3) {
@@ -3135,7 +3191,7 @@ index cd58b00..8390534 100644
  		opacity: 0.95;
  	}
  
-@@ -598,7 +607,7 @@
+@@ -598,7 +611,7 @@
  		width: 100%;
  		min-height: 33px;
  		border-bottom: 1px solid var(--line);
@@ -3144,7 +3200,7 @@ index cd58b00..8390534 100644
  		transition: color 150ms ease-out;
  	}
  	.swatch {
-@@ -620,7 +629,7 @@
+@@ -620,7 +633,7 @@
  	.grade-pct {
  		font-size: 10.5px;
  		color: var(--ink-3);
@@ -3153,7 +3209,7 @@ index cd58b00..8390534 100644
  	}
  
  	.figures {
-@@ -632,20 +641,20 @@
+@@ -632,20 +645,20 @@
  	.figures li {
  		flex: 1 0 auto;
  		min-width: 0;
@@ -3179,7 +3235,7 @@ index cd58b00..8390534 100644
  	}
  	.figure-n {
  		font-family: var(--font-serif);
-@@ -722,7 +731,7 @@
+@@ -722,7 +735,7 @@
  		min-height: 56px;
  		padding: 9px 0;
  		border-bottom: 1px solid var(--line);
@@ -3188,7 +3244,7 @@ index cd58b00..8390534 100644
  	}
  	.person:has(:global(.portrait)) {
  		grid-template-columns: 44px minmax(0, 1fr) auto;
-@@ -782,7 +791,7 @@
+@@ -782,7 +795,7 @@
  		width: 100%;
  		padding: 13px 0 14px;
  		border-bottom: 1px solid var(--line);
@@ -3197,7 +3253,7 @@ index cd58b00..8390534 100644
  	}
  	.route {
  		display: flex;
-@@ -811,7 +820,7 @@
+@@ -811,7 +824,7 @@
  		font-size: 11px;
  		line-height: 1;
  		color: var(--ink-2);
@@ -3206,7 +3262,7 @@ index cd58b00..8390534 100644
  	}
  	.route :global(svg) {
  		flex: none;
-@@ -848,7 +857,7 @@
+@@ -848,7 +861,7 @@
  		gap: 3px 14px;
  		min-width: 0;
  		padding: 12px 0 11px;
@@ -3215,7 +3271,7 @@ index cd58b00..8390534 100644
  	}
  	.mystery-name {
  		font-size: 18px;
-@@ -936,22 +945,19 @@
+@@ -936,22 +949,19 @@
  
  	@media (max-width: 899px) {
  		.fold {
@@ -3242,7 +3298,7 @@ index cd58b00..8390534 100644
  			padding: 28px 18px 0;
  		}
  		h1 {
-@@ -970,10 +976,8 @@
+@@ -970,10 +980,8 @@
  			padding: 0 12px;
  		}
  		.plate {
@@ -3254,7 +3310,7 @@ index cd58b00..8390534 100644
  			min-height: 250px;
  			margin-top: 14px;
  		}
-@@ -1016,12 +1020,13 @@
+@@ -1016,12 +1024,13 @@
  		}
  		.figures li,
  		.figures li + li {
@@ -3272,7 +3328,7 @@ index cd58b00..8390534 100644
  		}
  		button.figure {
  			width: 100%;
-@@ -1088,7 +1093,7 @@
+@@ -1088,7 +1097,7 @@
  		}
  		.foot .link {
  			display: inline;
@@ -5352,10 +5408,10 @@ index 916e007..2268a44 100644
  		return prettyCaption(title.split('/').pop() ?? title);
 diff --git a/apps/web/src/lib/ui/he.ts b/apps/web/src/lib/ui/he.ts
 new file mode 100644
-index 0000000..c01b0f3
+index 0000000..e944470
 --- /dev/null
 +++ b/apps/web/src/lib/ui/he.ts
-@@ -0,0 +1,822 @@
+@@ -0,0 +1,823 @@
 +/**
 + * Hebrew for the app's own chrome — labels, headings, buttons, empty states.
 + * Archive CONTENT (names, places, biographies, stories) is translated in the
@@ -5483,6 +5539,7 @@ index 0000000..c01b0f3
 +	// --- Index / overview ---
 +	'Explore the tree': 'סיירו בעץ',
 +	'Contribute a document': 'תרמו מסמך',
++	'Fading line: only one year is known': 'קו שמתפוגג: ידועה רק שנת הלידה או הפטירה',
 +	'One life each, birth to death': 'קו אחד לכל חיים, מלידה לפטירה',
 +	'Darker is better proven': 'ככל שכהה יותר, מבוסס יותר',
 +	'Historically significant': 'בעל חשיבות היסטורית',

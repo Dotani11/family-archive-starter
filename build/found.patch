@@ -289,18 +289,34 @@ index 8eccdd8..3c86b14 100644
  		animation: spin 0.9s linear infinite;
  	}
 diff --git a/apps/web/src/lib/components/Lifelines.svelte b/apps/web/src/lib/components/Lifelines.svelte
-index 9d9daf8..2df5241 100644
+index 9d9daf8..046e362 100644
 --- a/apps/web/src/lib/components/Lifelines.svelte
 +++ b/apps/web/src/lib/components/Lifelines.svelte
-@@ -14,6 +14,7 @@
+@@ -14,13 +14,9 @@
  	import { ui } from '$lib/ui/ui.svelte';
  	import { cleanName, genLabel, lifespan, yearOf, type Tier } from '$lib/ui/format';
  	import { confFor, sigFor } from '$lib/ui/research';
 +	import { he, t } from '$lib/ui/he';
  
  	interface Props {
+-		/**
+-		 * The plate's upper-left corner that the page lays its masthead over, in
+-		 * plate pixels. No name is placed inside it.
+-		 */
+-		reserve?: { w: number; h: number } | null;
  		/**
-@@ -39,7 +40,7 @@
+ 		 * How many lives are drawn (0 when there are too few to make a picture).
+ 		 * The parent sizes the plate, and gives a small tree a shorter one.
+@@ -28,7 +24,7 @@
+ 		rows?: number;
+ 	}
+ 
+-	let { reserve = null, rows = $bindable(0) }: Props = $props();
++	let { rows = $bindable(0) }: Props = $props();
+ 
+ 	/**
+ 	 * Every dated life in the archive as one hairline on a shared time axis,
+@@ -39,7 +35,7 @@
  	interface Life {
  		person: PublicPerson;
  		name: string;
@@ -309,7 +325,7 @@ index 9d9daf8..2df5241 100644
  		from: number;
  		to: number;
  		known: 'both' | 'birth' | 'death';
-@@ -99,7 +100,7 @@
+@@ -99,7 +95,7 @@
  	const PAD_BOTTOM = 28;
  	/** A small tree keeps an open rhythm instead of stretching five lives over the plate. */
  	const MAX_PITCH = 22;
@@ -318,7 +334,137 @@ index 9d9daf8..2df5241 100644
  
  	let w = $state(0);
  	let h = $state(0);
-@@ -278,7 +279,7 @@
+@@ -113,7 +109,9 @@
+ 		const pad = Math.max(2, (hi - lo) * 0.012);
+ 		return [lo - pad, hi + pad];
+ 	});
+-	const x = (year: number) => 1 + ((year - domain[0]) / (domain[1] - domain[0])) * (w - 2);
++	/** Names have a column of their own at the side; no line is ever drawn in it. */
++	const side = $derived(narrow ? 108 : 212);
++	const x = (year: number) => side + ((year - domain[0]) / (domain[1] - domain[0])) * (w - side - 2);
+ 	const y = (i: number) => Math.round((top0 + (i + 0.5) * pitch) * 2) / 2;
+ 	const x1 = (life: Life) => (life.known === 'death' ? x(life.to) - STUB : x(life.from));
+ 	const x2 = (life: Life) =>
+@@ -122,90 +120,51 @@
+ 	const ticks = $derived.by(() => {
+ 		const years = domain[1] - domain[0];
+ 		const minGap = narrow ? 58 : 84;
+-		const step = [10, 20, 25, 50, 100, 200, 250, 500, 1000].find((s) => (s / years) * w >= minGap) ?? 1000;
++		const step = [10, 20, 25, 50, 100, 200, 250, 500, 1000].find((s) => (s / years) * (w - side) >= minGap) ?? 1000;
+ 		const out: Array<{ year: number; x: number; anchor: 'start' | 'middle' | 'end' }> = [];
+ 		for (let year = Math.ceil(domain[0] / step) * step; year <= domain[1]; year += step) {
+ 			const px = x(year);
+-			out.push({ year, x: px, anchor: px < 18 ? 'start' : px > w - 18 ? 'end' : 'middle' });
++			out.push({ year, x: px, anchor: px < side + 18 ? 'start' : px > w - 18 ? 'end' : 'middle' });
+ 		}
+ 		return out;
+ 	});
+ 
+-	// --- Marquee callouts ---
+-	// Names sit in the empty field beside the sweep of lines — below-right of it
+-	// for early ancestors, above-left for recent ones — spread so none collide,
+-	// and never past the plate's edge.
++	// --- Names at the side ---
++	// The focal person's grandparents, or the most significant lives when fewer than two are
++	// dated. A line leads from each name along that person's own row to where the life begins.
+ 
+ 	interface Callout {
+ 		life: Life;
+-		side: 'right' | 'left';
+ 		x0: number;
+ 		y0: number;
+-		lx: number;
+ 		ly: number;
+-		max: number;
+-		/** No tier I or II exists: the earliest life is named in plain ink instead. */
+-		plain: boolean;
+ 	}
+ 
++	const grandparents = $derived.by(() => {
++		const bundle = archiveStore.bundle;
++		const parentsOf = (id: string) =>
++			(bundle?.relationships ?? [])
++				.filter((rel) => rel.toId === id && rel.kind !== 'spouse' && rel.kind !== 'partner')
++				.map((rel) => rel.fromId);
++		return new Set(bundle ? parentsOf(bundle.probandId).flatMap(parentsOf) : []);
++	});
++	const dated = $derived(lives.map((life, i) => ({ life, i })).filter((e) => grandparents.has(e.life.person.id)));
+ 	const callouts = $derived.by<Callout[]>(() => {
+ 		if (w <= 0 || h <= 0 || count === 0) return [];
+-		const gap = narrow ? 22 : 26;
+-		const cap = Math.min(narrow ? 3 : 6, Math.max(1, Math.floor((h - PAD_BOTTOM - 6) / gap)));
+-		const indexed = lives.map((life, i) => ({ life, i }));
+-		const byScore = (a: { life: Life }, b: { life: Life }) => b.life.score - a.life.score;
+-
+-		let picks = indexed.filter((e) => e.life.tier === 1).sort(byScore).slice(0, cap);
+-		// A thin marquee is topped up with the strongest turning points.
+-		const floorCount = Math.min(cap, narrow ? 2 : 3);
+-		if (picks.length < floorCount) {
+-			picks = picks.concat(
+-				indexed.filter((e) => e.life.tier === 2).sort(byScore).slice(0, floorCount - picks.length)
+-			);
+-		}
+-		const plain = picks.length === 0;
+-		if (plain) picks = [indexed[count - 1]!];
+-
+-		const rowsNear = (py: number): [number, number] => [
+-			Math.max(0, Math.floor((py - 12 - top0) / pitch)),
+-			Math.min(count - 1, Math.ceil((py + 12 - top0) / pitch))
+-		];
+-		const offset = narrow ? 14 : 26;
+-		const out: Callout[] = [];
+-		let floorRight = h - PAD_BOTTOM - 9;
+-		let floorLeft = h - PAD_BOTTOM - 9;
+-
+-		for (const { life, i } of picks.sort((a, b) => b.i - a.i)) {
+-			const y0 = y(i);
+-			const width = life.name.length * (life.tier === 1 ? 8.4 : 7.2) + 18 + (narrow ? 0 : 92);
+-			const need = Math.min(width, 132);
+-
+-			const ry = Math.min(floorRight, y0);
+-			let edge = x2(life);
+-			const [ra, rb] = rowsNear(ry);
+-			for (let k = ra; k <= rb; k++) edge = Math.max(edge, x2(lives[k]!));
+-			const rx = edge + offset;
+-			const roomRight = w - rx - 2;
+-
+-			const ly = Math.min(floorLeft, y0);
+-			let lead = x1(life);
+-			const [la, lb] = rowsNear(ly);
+-			for (let k = la; k <= lb; k++) lead = Math.min(lead, x1(lives[k]!));
+-			const lx = lead - offset;
+-			// A name on the left must stop short of the masthead it would run under.
+-			const mastheadW = reserve && ly - 14 < reserve.h ? reserve.w : 0;
+-			const roomLeft = lx - 2 - mastheadW;
+-			const rightClear = !reserve || ry - 14 >= reserve.h || rx >= reserve.w;
+-
+-			if (rightClear && ry >= 11 && (roomRight >= need || roomRight >= roomLeft) && roomRight >= 72) {
+-				out.push({ life, side: 'right', x0: x2(life), y0, lx: rx, ly: ry, max: roomRight, plain });
+-				floorRight = ry - gap;
+-			} else if (ly >= 11 && roomLeft >= 72) {
+-				out.push({ life, side: 'left', x0: x1(life), y0, lx, ly, max: roomLeft, plain });
+-				floorLeft = ly - gap;
+-			}
+-		}
+-		return out;
++		const gap = 24;
++		const picks =
++			dated.length > 1
++				? dated
++				: lives
++						.map((life, i) => ({ life, i }))
++						.sort((a, b) => (a.life.tier ?? 9) - (b.life.tier ?? 9) || b.life.score - a.life.score)
++						.slice(0, 4)
++						.sort((a, b) => a.i - b.i);
++		// Spread around the rows they belong to, inside the plate.
++		const middle = picks.reduce((sum, e) => sum + y(e.i), 0) / picks.length;
++		const tall = (picks.length - 1) * gap;
++		const first = Math.max(32, Math.min(middle - tall / 2, h - PAD_BOTTOM - 14 - tall));
++		return picks.map(({ life, i }, n) => ({ life, x0: x1(life), y0: y(i), ly: first + n * gap }));
+ 	});
+ 
+ 	// --- Pointer ---
+@@ -278,7 +237,7 @@
  <svelte:window onpointerdown={onWindowPointerDown} />
  
  {#if count >= 3}
@@ -327,7 +473,7 @@ index 9d9daf8..2df5241 100644
  		<div
  			class={['plate', sweep && 'sweep']}
  			bind:this={plateEl}
-@@ -293,7 +294,9 @@
+@@ -293,7 +252,9 @@
  					width={w}
  					height={h}
  					role="img"
@@ -338,9 +484,12 @@ index 9d9daf8..2df5241 100644
  					onpointerdown={(e) => (lastPointer = e.pointerType)}
  					onpointermove={(e) => {
  						if (e.pointerType === 'mouse') {
-@@ -311,6 +314,17 @@
+@@ -309,8 +270,19 @@
+ 							<line x1={tick.x} x2={tick.x} y1={0} y2={h - PAD_BOTTOM + 5} />
+ 							<text x={tick.x} y={h - 6} text-anchor={tick.anchor}>{tick.year}</text>
  						{/each}
- 						<line class="base" x1={0} x2={w} y1={h - PAD_BOTTOM + 0.5} y2={h - PAD_BOTTOM + 0.5} />
+-						<line class="base" x1={0} x2={w} y1={h - PAD_BOTTOM + 0.5} y2={h - PAD_BOTTOM + 0.5} />
++						<line class="base" x1={side} x2={w} y1={h - PAD_BOTTOM + 0.5} y2={h - PAD_BOTTOM + 0.5} />
  					</g>
 +					<defs>
 +						<!-- userSpaceOnUse: a flat line has no box of its own for a gradient to fill. -->
@@ -356,7 +505,7 @@ index 9d9daf8..2df5241 100644
  					<g class="lives" style:--weight="{weight}px">
  						{#each lives as life, i (life.person.id)}
  							<line
-@@ -319,7 +333,7 @@
+@@ -319,37 +291,32 @@
  								x2={x2(life)}
  								y1={y(i)}
  								y2={y(i)}
@@ -365,7 +514,46 @@ index 9d9daf8..2df5241 100644
  								style:--o={OPACITY[life.conf.bars]}
  							/>
  						{/each}
-@@ -371,7 +385,7 @@
+ 					</g>
+-					<g class={['leaders', callouts[0]?.plain && 'plain']}>
++					<g class="leaders">
+ 						{#each callouts as c (c.life.person.id)}
+-							<path
+-								d={c.side === 'right'
+-									? `M${c.x0 + 3} ${c.y0}L${c.lx - 6} ${c.ly}`
+-									: `M${c.x0 - 3} ${c.y0}L${c.lx + 6} ${c.ly}`}
+-							/>
++							<path d="M{side - 14} {c.ly}L{side - 2} {c.y0}H{Math.max(side, c.x0 - 4)}" />
+ 						{/each}
+ 					</g>
+ 				</svg>
+ 
++				{#if callouts.length > 0 && dated.length > 1}
++					<span class="side-title" style:right="{w - side + 20}px" style:top="{callouts[0]!.ly - 22}px">{t('Grandparents')}</span>
++				{/if}
+ 				{#each callouts as c (c.life.person.id)}
+ 					<button
+ 						type="button"
+-						class={['callout', `callout--${c.side}`, c.life.tier === 1 && 'marquee', c.plain && 'plain']}
+-						style:left={c.side === 'right' ? `${c.lx}px` : undefined}
+-						style:right={c.side === 'left' ? `${w - c.lx}px` : undefined}
++						class="callout"
++						style:right="{w - side + 20}px"
+ 						style:top="{c.ly}px"
+-						style:max-width="{c.max}px"
++						style:max-width="{side - 22}px"
+ 						onclick={() => ui.openPerson(c.life.person.id, { expand: true })}
+ 					>
+-						{#if c.life.tier === 1 || c.life.tier === 2}
+-							<TierMark tier={c.life.tier} size={9} />
+-						{/if}
+ 						<span class="who truncate">{c.life.name}</span>
+-						{#if !narrow}<span class="when num">{c.plain ? 'earliest · ' : ''}{lifespan(c.life.person)}</span>{/if}
++						{#if !narrow}<span class="when num">{lifespan(c.life.person)}</span>{/if}
+ 					</button>
+ 				{/each}
+ 
+@@ -371,7 +338,7 @@
  							onclick={() => ui.openPerson(activeLife.person.id, { expand: true })}
  						>
  							{@render tipBody()}
@@ -374,6 +562,58 @@ index 9d9daf8..2df5241 100644
  						</button>
  					{:else}
  						<div
+@@ -452,9 +419,6 @@
+ 		fill: none;
+ 		stroke: var(--accent-line);
+ 	}
+-	.leaders.plain path {
+-		stroke: var(--line-strong);
+-	}
+ 
+ 	/* One sweep through time on first sight; never on a routine return to the tab. */
+ 	.sweep .lives,
+@@ -489,9 +453,6 @@
+ 		white-space: nowrap;
+ 		text-align: left;
+ 	}
+-	.callout :global(.tier) {
+-		align-self: center;
+-	}
+ 	/* The name is small; the hit area is not. */
+ 	.callout::after {
+ 		content: '';
+@@ -509,13 +470,11 @@
+ 		text-underline-offset: 3px;
+ 		transition: text-decoration-color 150ms ease-out;
+ 	}
+-	.marquee .who {
+-		font-family: var(--font-serif);
+-		font-optical-sizing: auto;
+-		font-size: 17px;
+-		line-height: 1.1;
+-		letter-spacing: -0.012em;
+-		color: var(--accent);
++	.side-title {
++		position: absolute;
++		translate: 0 -50%;
++		font-size: 10.5px;
++		color: var(--ink-3);
+ 	}
+ 	.when {
+ 		flex: none;
+@@ -589,12 +548,6 @@
+ 		}
+ 	}
+ 
+-	@media (max-width: 899px) {
+-		.marquee .who {
+-			font-size: 15px;
+-		}
+-	}
+-
+ 	@media (prefers-reduced-motion: reduce) {
+ 		.sweep .lives,
+ 		.sweep .leaders {
 diff --git a/apps/web/src/lib/components/Lightbox.svelte b/apps/web/src/lib/components/Lightbox.svelte
 index 6035f45..6a63d87 100644
 --- a/apps/web/src/lib/components/Lightbox.svelte
@@ -5408,10 +5648,10 @@ index 916e007..2268a44 100644
  		return prettyCaption(title.split('/').pop() ?? title);
 diff --git a/apps/web/src/lib/ui/he.ts b/apps/web/src/lib/ui/he.ts
 new file mode 100644
-index 0000000..e944470
+index 0000000..f516a66
 --- /dev/null
 +++ b/apps/web/src/lib/ui/he.ts
-@@ -0,0 +1,823 @@
+@@ -0,0 +1,824 @@
 +/**
 + * Hebrew for the app's own chrome — labels, headings, buttons, empty states.
 + * Archive CONTENT (names, places, biographies, stories) is translated in the
@@ -5540,6 +5780,7 @@ index 0000000..e944470
 +	'Explore the tree': 'סיירו בעץ',
 +	'Contribute a document': 'תרמו מסמך',
 +	'Fading line: only one year is known': 'קו שמתפוגג: ידועה רק שנת הלידה או הפטירה',
++	Grandparents: 'סבים וסבתות',
 +	'One life each, birth to death': 'קו אחד לכל חיים, מלידה לפטירה',
 +	'Darker is better proven': 'ככל שכהה יותר, מבוסס יותר',
 +	'Historically significant': 'בעל חשיבות היסטורית',

@@ -3945,7 +3945,7 @@ index e0c22d7..f73a9e1 100644
  				{/if}
  			</div>
 diff --git a/apps/web/src/lib/components/views/TreeView.svelte b/apps/web/src/lib/components/views/TreeView.svelte
-index 5eb9db6..9ed9732 100644
+index 5eb9db6..2bb9918 100644
 --- a/apps/web/src/lib/components/views/TreeView.svelte
 +++ b/apps/web/src/lib/components/views/TreeView.svelte
 @@ -1,7 +1,9 @@
@@ -4041,7 +4041,7 @@ index 5eb9db6..9ed9732 100644
  		const rad = Math.min(10, Math.abs(ex - sx) / 2, Math.abs(my - sy));
  		const dir = ex > sx ? 1 : -1;
  		return `M${sx} ${sy}V${my - rad}Q${sx} ${my} ${sx + dir * rad} ${my}H${ex - dir * rad}Q${ex} ${my} ${ex} ${my + rad}V${ey}`;
-@@ -225,21 +231,209 @@
+@@ -225,21 +231,214 @@
  
  	const edges = $derived.by(() => {
  		if (isFan) return [];
@@ -4175,8 +4175,22 @@ index 5eb9db6..9ed9732 100644
 +	});
 +
 +	// Says in words who is whose brother or sister: the shared line to the parents is easy to miss.
++	const siblingWord = (sex: string | undefined) =>
++		he()
++			? sex === 'M' ? 'אח' : sex === 'F' ? 'אחות' : 'אח או אחות'
++			: sex === 'M' ? 'Brother' : sex === 'F' ? 'Sister' : 'Sibling';
++	const labelAt = (node: TreeDisplayNode, text: string) => ({
++		id: node.occurrenceId,
++		text,
++		// Top-down, the family's line comes in at the middle: the words stand beside it.
++		x: node.x + node.width / 2 + (isFamily && vertical ? 8 : 0),
++		y: node.y - (isFamily ? 11 : 3)
++	});
 +	const siblingLabels = $derived.by(() => {
 +		if (isFan || isPath) return [];
++		// With a card clicked, one word is enough: it is always that person's brother or sister.
++		if (kin.size > 0)
++			return layout.nodes.filter((n) => kin.get(n.personId) === 'sib').map((n) => labelAt(n, siblingWord(n.person.sex)));
 +		const groups = new Map<string, TreeDisplayNode[]>();
 +		for (const node of layout.nodes) {
 +			const parents = [...new Set(node.parentOccurrenceIds)].filter((id) => nodeByOcc.has(id)).sort();
@@ -4189,18 +4203,9 @@ index 5eb9db6..9ed9732 100644
 +			const row = group.sort((a, b) => across(a) - across(b));
 +			return row.slice(1).map((node, i) => {
 +				const other = row[i]!.person;
-+				const sex = node.person.sex;
-+				const word = he()
-+					? sex === 'M' ? 'אח של' : sex === 'F' ? 'אחות של' : 'אח או אחות של'
-+					: sex === 'M' ? 'Brother of' : sex === 'F' ? 'Sister of' : 'Sibling of';
++				const word = `${siblingWord(node.person.sex)} ${he() ? 'של' : 'of'}`;
 +				const name = other.isRedactedPlaceholder ? '' : personDisplayName(other).split(' ')[0]!;
-+				return {
-+					id: node.occurrenceId,
-+					text: name ? `${word} ${name}` : he() ? 'אחים' : 'Siblings',
-+					// Top-down, the family's line comes in at the middle: the words stand beside it.
-+					x: node.x + node.width / 2 + (isFamily && vertical ? 8 : 0),
-+					y: node.y - (isFamily ? 11 : 3)
-+				};
++				return labelAt(node, name ? `${word} ${name}` : he() ? 'אחים' : 'Siblings');
 +			});
 +		});
 +	});
@@ -4253,7 +4258,7 @@ index 5eb9db6..9ed9732 100644
  	// The thread from the selected person back to the focal root.
  	const lineage = $derived.by(() => {
  		const nodes = new Set<string>();
-@@ -374,7 +568,7 @@
+@@ -374,7 +573,7 @@
  		return Array.from({ length: max }, (_, i) => ({
  			gen: i + 1,
  			r: root + (i + 1) * ringWidth,
@@ -4262,7 +4267,7 @@ index 5eb9db6..9ed9732 100644
  		}));
  	});
  
-@@ -437,13 +631,17 @@
+@@ -437,13 +636,17 @@
  		while (completeness.get(full + 1)?.filled === 2 ** (full + 1)) full += 1;
  		const gap = completeness.get(full + 1);
  		const base = rootPerson?.generation;
@@ -4285,7 +4290,7 @@ index 5eb9db6..9ed9732 100644
  		};
  	});
  
-@@ -475,8 +673,8 @@
+@@ -475,8 +678,8 @@
  				return {
  					rel,
  					pos: level.pos,
@@ -4296,7 +4301,7 @@ index 5eb9db6..9ed9732 100644
  					frac: slots
  						? {
  								text: `${fmtInt(slots.filled)}/${fmtSlots(slots.slots)}`,
-@@ -627,6 +825,17 @@
+@@ -627,6 +830,17 @@
  		const cy = root.y + root.height / 2;
  		const shallow = layout.maxGenerationUp + layout.maxGenerationDown <= 4;
  
@@ -4314,7 +4319,7 @@ index 5eb9db6..9ed9732 100644
  		if (!vertical) {
  			if (!shallow) {
  				const k = clamp(availW / Math.max(1, b.width), 0.05, 0.8);
-@@ -771,7 +980,7 @@
+@@ -771,7 +985,7 @@
  			const resized = lastStage.w !== 0 && (Math.abs(lastStage.w - w) > 2 || Math.abs(lastStage.h - h) > 2);
  			lastStage = { w, h };
  			if (isPath) return;
@@ -4323,7 +4328,7 @@ index 5eb9db6..9ed9732 100644
  				moveTo(homeCamera(), true, 350);
  				return;
  			}
-@@ -779,6 +988,10 @@
+@@ -779,6 +993,10 @@
  			const occ = layout.occurrenceByPersonId[selected]?.[0];
  			const node = occ ? nodeByOcc.get(occ) : undefined;
  			if (!node) return;
@@ -4334,7 +4339,7 @@ index 5eb9db6..9ed9732 100644
  			const left = cam.x + (isFan ? node.x - 40 : node.x) * cam.k;
  			const right = cam.x + (isFan ? node.x + 40 : node.x + node.width) * cam.k;
  			let dx = 0;
-@@ -1041,7 +1254,7 @@
+@@ -1041,7 +1259,7 @@
  <div class="tree-view view-in">
  	<!-- Toolbar -->
  	<div class="toolbar">
@@ -4343,7 +4348,7 @@ index 5eb9db6..9ed9732 100644
  			{#each MODES as m (m.id)}
  				<button type="button" aria-pressed={mode === m.id} onclick={() => setMode(m.id)} title={m.label}>
  					<Icon name={m.icon} size={14} />
-@@ -1052,7 +1265,7 @@
+@@ -1052,7 +1270,7 @@
  		</div>
  
  		<div class="perspective">
@@ -4352,7 +4357,7 @@ index 5eb9db6..9ed9732 100644
  			<div class="pop-anchor">
  				<button
  					type="button"
-@@ -1062,16 +1275,16 @@
+@@ -1062,16 +1280,16 @@
  					onclick={() => (picker = picker === 'root' ? null : 'root')}
  				>
  					<Icon name="target" size={14} />
@@ -4373,7 +4378,7 @@ index 5eb9db6..9ed9732 100644
  							excludeId={isPath ? null : rootId}
  							onpick={viewAs}
  						/>
-@@ -1079,7 +1292,7 @@
+@@ -1079,7 +1297,7 @@
  				{/if}
  			</div>
  			{#if rootId !== bundle.probandId}
@@ -4382,7 +4387,7 @@ index 5eb9db6..9ed9732 100644
  					<Icon name="home" size={15} />
  				</button>
  			{/if}
-@@ -1090,24 +1303,30 @@
+@@ -1090,24 +1308,30 @@
  				type="button"
  				class="icon-btn icon-btn--line"
  				disabled={isFan}
@@ -4419,7 +4424,7 @@ index 5eb9db6..9ed9732 100644
  						</option>
  					{/each}
  				</select>
-@@ -1119,24 +1338,24 @@
+@@ -1119,24 +1343,24 @@
  				onclick={() => (notablesOpen = !notablesOpen)}
  			>
  				<TierMark tier={1} size={10} />
@@ -4450,7 +4455,7 @@ index 5eb9db6..9ed9732 100644
  		</div>
  	</div>
  
-@@ -1148,7 +1367,7 @@
+@@ -1148,7 +1372,7 @@
  		bind:clientWidth={stageW}
  		bind:clientHeight={stageH}
  		role="application"
@@ -4459,7 +4464,7 @@ index 5eb9db6..9ed9732 100644
  		tabindex="0"
  		onpointerdown={onPointerDown}
  		onpointermove={onPointerMove}
-@@ -1159,33 +1378,40 @@
+@@ -1159,33 +1383,40 @@
  		{#if isPath}
  			<div class="ladder scroll-y" data-no-pan style:padding-left="{leftInset}px">
  				{#if weakest}
@@ -4510,7 +4515,7 @@ index 5eb9db6..9ed9732 100644
  							</p>
  							<div class="weak-foot">
  								<span class="weak-meter">
-@@ -1195,7 +1421,7 @@
+@@ -1195,7 +1426,7 @@
  								<span class="weak-actions">
  									<button type="button" class="btn btn--sm" onclick={inspectWeakest}>
  										<Icon name="target" size={13} />
@@ -4519,7 +4524,7 @@ index 5eb9db6..9ed9732 100644
  									</button>
  									<button
  										type="button"
-@@ -1203,7 +1429,7 @@
+@@ -1203,7 +1434,7 @@
  										onclick={() => ui.openIntake('submit-document', { personId: weakest.subject.id })}
  									>
  										<Icon name="upload" size={13} />
@@ -4528,7 +4533,7 @@ index 5eb9db6..9ed9732 100644
  									</button>
  								</span>
  							</div>
-@@ -1221,13 +1447,17 @@
+@@ -1221,13 +1452,17 @@
  									data-weakest={weak ? '' : undefined}
  								>
  									<Icon name={v.step === 'child' ? 'arrow-down' : v.step === 'spouse' ? 'swap' : 'arrow-up'} size={12} />
@@ -4549,7 +4554,7 @@ index 5eb9db6..9ed9732 100644
  								</div>
  							{/if}
  							<div class="rung-row">
-@@ -1259,7 +1489,7 @@
+@@ -1259,7 +1494,7 @@
  				</ol>
  			</div>
  		{:else}
@@ -4558,7 +4563,7 @@ index 5eb9db6..9ed9732 100644
  			<g transform="translate({cam.x} {cam.y}) scale({cam.k})">
  				{#if isFan}
  					{#each fanRings as ring (ring.gen)}
-@@ -1271,8 +1501,8 @@
+@@ -1271,8 +1506,8 @@
  							role="button"
  							tabindex="-1"
  							aria-label={v.node.person.isRedactedPlaceholder
@@ -4569,7 +4574,7 @@ index 5eb9db6..9ed9732 100644
  							class={[
  								'slice',
  								v.node.side === 'root' && 'root',
-@@ -1287,8 +1517,8 @@
+@@ -1287,8 +1522,8 @@
  							onclick={() => onNodeClick(v)}
  						>
  							<title>{v.node.person.isRedactedPlaceholder
@@ -4580,7 +4585,7 @@ index 5eb9db6..9ed9732 100644
  						</path>
  						{#if v.tier === 2 && v.node.side !== 'root'}
  							<path class="marquee-arc" d={outerArc(v.node)} />
-@@ -1320,14 +1550,40 @@
+@@ -1320,14 +1555,40 @@
  							dominant-baseline="hanging"
  						>{ring.label}</text>
  					{/each}
@@ -4622,7 +4627,7 @@ index 5eb9db6..9ed9732 100644
  				{/if}
  			</g>
  		</svg>
-@@ -1335,21 +1591,27 @@
+@@ -1335,21 +1596,27 @@
  		{#if !isFan}
  			<div
  				class="world"
@@ -4651,7 +4656,7 @@ index 5eb9db6..9ed9732 100644
  						data-bars={v.conf.bars}
  						data-grade={v.conf.epistemic}
  						data-tier={v.tier}
-@@ -1360,13 +1622,24 @@
+@@ -1360,13 +1627,24 @@
  						role="button"
  						tabindex="0"
  						aria-label={v.node.person.isRedactedPlaceholder
@@ -4678,7 +4683,7 @@ index 5eb9db6..9ed9732 100644
  						{#if v.step}<span class="n-step kicker">{v.step}</span>{/if}
  						<span class="n-top">
  							{#if v.tier}<span class="n-mark"><TierMark tier={v.tier} size={10} /></span>{/if}
-@@ -1376,23 +1649,23 @@
+@@ -1376,23 +1654,23 @@
  						<span class="n-sub num">{v.sub}</span>
  						<span class="n-foot">
  							{#if v.node.person.isRedactedPlaceholder}
@@ -4709,7 +4714,7 @@ index 5eb9db6..9ed9732 100644
  								{/if}
  							{/if}
  						</span>
-@@ -1404,7 +1677,9 @@
+@@ -1404,7 +1682,9 @@
  								type="button"
  								class="n-beyond num"
  								data-no-pan
@@ -4720,7 +4725,7 @@ index 5eb9db6..9ed9732 100644
  								onclick={(e) => {
  									e.stopPropagation();
  									viewAs(v.node.personId);
-@@ -1418,8 +1693,8 @@
+@@ -1418,8 +1698,8 @@
  								type="button"
  								class="n-reroot"
  								data-no-pan
@@ -4731,7 +4736,7 @@ index 5eb9db6..9ed9732 100644
  								onclick={(e) => {
  									e.stopPropagation();
  									viewAs(v.node.personId);
-@@ -1430,6 +1705,9 @@
+@@ -1430,6 +1710,9 @@
  						{/if}
  					</div>
  				{/each}
@@ -4741,7 +4746,7 @@ index 5eb9db6..9ed9732 100644
  			</div>
  		{/if}
  
-@@ -1460,30 +1738,30 @@
+@@ -1460,30 +1743,30 @@
  		<!-- Relationship path banner -->
  		{#if isPath && layout.relationshipPath}
  			<div class="path-banner float" data-no-pan>
@@ -4781,7 +4786,7 @@ index 5eb9db6..9ed9732 100644
  									excludeId={rootId}
  									onpick={(id) => {
  										picker = null;
-@@ -1499,13 +1777,18 @@
+@@ -1499,13 +1782,18 @@
  
  		{#if descendantEmpty || pathMissing}
  			<div class="empty-card float" data-no-pan>
@@ -4804,7 +4809,7 @@ index 5eb9db6..9ed9732 100644
  					{/if}
  				</p>
  				{#if descendantEmpty}
-@@ -1523,7 +1806,7 @@
+@@ -1523,7 +1811,7 @@
  
  		<!-- Notables rail: the significance hierarchy as a jump list -->
  		{#if notablesOpen && !ui.isMobile}
@@ -4813,7 +4818,7 @@ index 5eb9db6..9ed9732 100644
  				{@render notablesBody()}
  			</aside>
  		{/if}
-@@ -1532,12 +1815,12 @@
+@@ -1532,12 +1820,12 @@
  		{#if !isPath}
  		<div class="controls" data-no-pan>
  			<div class="zoom float">
@@ -4830,7 +4835,7 @@ index 5eb9db6..9ed9732 100644
  			</div>
  			{#if layout.nodes.length > 3 && clipped}
  				<!-- svelte-ignore a11y_no_static_element_interactions -->
-@@ -1582,15 +1865,20 @@
+@@ -1582,15 +1870,20 @@
  
  		<!-- Legend -->
  		<div class="legend float" data-no-pan>
@@ -4854,7 +4859,7 @@ index 5eb9db6..9ed9732 100644
  				<span class="legend-tiers">
  					<TierMark tier={1} size={10} label="numeral" />
  					<TierMark tier={2} size={10} label="numeral" />
-@@ -1598,17 +1886,18 @@
+@@ -1598,17 +1891,18 @@
  					<TierMark tier={4} size={10} label="numeral" />
  				</span>
  			</span>
@@ -4876,7 +4881,7 @@ index 5eb9db6..9ed9732 100644
  		<ul>
  			{#each tier1 as n (n.person.id)}
  				{@render notableRow(n.person, 1, n.confidence)}
-@@ -1617,7 +1906,7 @@
+@@ -1617,7 +1911,7 @@
  	{/if}
  	{#if tier2.list.length > 0}
  		<p class="kicker rail-tier">
@@ -4885,7 +4890,7 @@ index 5eb9db6..9ed9732 100644
  			<span class="num">{tier2.here}/{tier2.total}</span>
  		</p>
  		<ul>
-@@ -1627,7 +1916,7 @@
+@@ -1627,7 +1921,7 @@
  		</ul>
  	{/if}
  	{#if tier1.length === 0 && tier2.list.length === 0}
@@ -4894,7 +4899,7 @@ index 5eb9db6..9ed9732 100644
  	{/if}
  {/snippet}
  
-@@ -1636,7 +1925,7 @@
+@@ -1636,7 +1930,7 @@
  		<button
  			type="button"
  			class="rail-main"
@@ -4903,7 +4908,7 @@ index 5eb9db6..9ed9732 100644
  			onclick={() => {
  				if (ui.isMobile) notablesOpen = false;
  				jumpTo(person.id);
-@@ -1649,13 +1938,13 @@
+@@ -1649,13 +1943,13 @@
  			</span>
  		</button>
  		{#if inView.has(person.id)}
@@ -4920,7 +4925,7 @@ index 5eb9db6..9ed9732 100644
  				onclick={() => {
  					if (ui.isMobile) notablesOpen = false;
  					archiveStore.setPathTarget(person.id);
-@@ -1667,8 +1956,8 @@
+@@ -1667,8 +1961,8 @@
  		<button
  			type="button"
  			class="icon-btn rail-act"
@@ -4931,7 +4936,7 @@ index 5eb9db6..9ed9732 100644
  			onclick={() => {
  				if (ui.isMobile) notablesOpen = false;
  				viewAs(person.id);
-@@ -1682,7 +1971,7 @@
+@@ -1682,7 +1976,7 @@
  {#if notablesOpen && ui.isMobile}
  	<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
  	<div class="sheet-scrim" onclick={() => (notablesOpen = false)} in:fadeIn out:fadeOut></div>
@@ -4940,7 +4945,7 @@ index 5eb9db6..9ed9732 100644
  		<div class="sheet-grabber" aria-hidden="true"></div>
  		{@render notablesBody()}
  	</div>
-@@ -1832,7 +2121,19 @@
+@@ -1832,7 +2126,19 @@
  		stroke-dasharray: 1.5 3;
  	}
  	.edge.spouse {
@@ -4961,7 +4966,7 @@ index 5eb9db6..9ed9732 100644
  	}
  	.edge.lineage {
  		stroke: var(--accent);
-@@ -1856,6 +2157,31 @@
+@@ -1856,6 +2162,31 @@
  			background-color 120ms ease-out,
  			border-color 120ms ease-out;
  	}
@@ -4993,7 +4998,7 @@ index 5eb9db6..9ed9732 100644
  	/* Confidence → the weight and continuity of the card's own outline. */
  	.node[data-bars='5'] {
  		border-color: var(--ink);
-@@ -1902,6 +2228,49 @@
+@@ -1902,6 +2233,49 @@
  	.node.lineage:not(.root) {
  		border-color: var(--accent-line);
  	}
@@ -5043,7 +5048,7 @@ index 5eb9db6..9ed9732 100644
  	.node.selected {
  		outline: calc(2px / var(--k)) solid var(--accent);
  		outline-offset: calc(2px / var(--k));
-@@ -2097,6 +2466,86 @@
+@@ -2097,6 +2471,86 @@
  		color: var(--on-accent);
  	}
  

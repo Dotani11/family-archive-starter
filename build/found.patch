@@ -1298,6 +1298,158 @@ index 79d1b3e..df2d0a2 100644
  	{/if}
  </span>
  
+diff --git a/apps/web/src/lib/components/Updates.svelte b/apps/web/src/lib/components/Updates.svelte
+new file mode 100644
+index 0000000..2555536
+--- /dev/null
++++ b/apps/web/src/lib/components/Updates.svelte
+@@ -0,0 +1,146 @@
++<!-- What changed in the archive lately. Reads family/updates.json, written by the archive build.
++     The newest date you have opened is kept in this browser, so the badge counts only what you have not seen. -->
++<script lang="ts">
++	import Icon from './Icon.svelte';
++	import { he, t } from '$lib/ui/he';
++
++	type Update = { date: string; he: string; en: string };
++
++	let items = $state<Update[]>([]);
++	let seen = $state('');
++	let open = $state(false);
++
++	$effect(() => {
++		void (async () => {
++			for (const path of ['/family/updates.json', '/local-preview/updates.json']) {
++				try {
++					const res = await fetch(path);
++					if (!res.ok) continue;
++					const list = await res.json();
++					if (Array.isArray(list)) {
++						items = list as Update[];
++						break;
++					}
++				} catch {
++					/* no updates file: the panel simply stays away */
++				}
++			}
++			try {
++				seen = localStorage.getItem('found:updates-seen') ?? '';
++			} catch {
++				seen = '';
++			}
++		})();
++	});
++
++	const fresh = $derived(items.filter((u) => u.date > seen).length);
++
++	function toggle() {
++		open = !open;
++		const newest = items[0];
++		if (open && newest) {
++			seen = newest.date;
++			try {
++				localStorage.setItem('found:updates-seen', seen);
++			} catch {
++				/* private window: the badge comes back, nothing breaks */
++			}
++		}
++	}
++
++	function day(iso: string) {
++		const [y, m, d] = iso.split('-');
++		return `${d}.${m}.${y}`;
++	}
++</script>
++
++{#if items.length > 0}
++	<div class="updates">
++		<button type="button" class="btn updates-btn" onclick={toggle} aria-expanded={open}>
++			<Icon name="star" />
++			{t('What is new')}
++			{#if fresh > 0}<span class="dot">{fresh}</span>{/if}
++		</button>
++
++		{#if open}
++			<ul class="list">
++				{#each items.slice(0, 12) as u (u.date + u.en)}
++					<li class={u.date > seen || fresh > 0 ? 'new' : ''}>
++						<span class="when">{day(u.date)}</span>
++						<span class="what">{he() ? u.he : u.en}</span>
++					</li>
++				{/each}
++			</ul>
++		{/if}
++	</div>
++{/if}
++
++<style>
++	.updates {
++		position: relative;
++		display: inline-block;
++	}
++	.updates-btn {
++		gap: 0.4rem;
++	}
++	.dot {
++		display: inline-grid;
++		place-items: center;
++		min-width: 1.25rem;
++		height: 1.25rem;
++		padding: 0 0.3rem;
++		border-radius: 999px;
++		background: oklch(0.62 0.18 25);
++		color: white;
++		font-size: 0.72rem;
++		font-weight: 650;
++		font-variant-numeric: tabular-nums;
++	}
++	.list {
++		position: absolute;
++		z-index: 30;
++		inset-inline-start: auto;
++		inset-inline-end: 0;   /* the button sits at the column's edge: open into the page, never off it */
++		top: calc(100% + 0.5rem);
++		width: min(30rem, 86vw);
++		margin: 0;
++		padding: 0.4rem;
++		list-style: none;
++		border: 1px solid var(--line, oklch(0.85 0.01 90));
++		border-radius: 0.75rem;
++		background: var(--paper, white);
++		box-shadow: 0 1.5rem 3rem -1rem oklch(0.2 0.02 90 / 0.25);
++		max-height: 22rem;
++		overflow-y: auto;
++	}
++	.list li {
++		display: grid;
++		grid-template-columns: 5.5rem 1fr;
++		gap: 0.5rem;
++		padding: 0.5rem 0.6rem;
++		border-radius: 0.5rem;
++		font-size: 0.9rem;
++		line-height: 1.45;
++	}
++	.list li + li {
++		border-top: 1px solid var(--line, oklch(0.9 0.01 90));
++	}
++	.list li.new {
++		background: oklch(0.96 0.03 90);
++	}
++	.when {
++		color: var(--ink-soft, oklch(0.55 0.02 90));
++		font-variant-numeric: tabular-nums;
++	}
++	@media (prefers-reduced-motion: no-preference) {
++		.list {
++			animation: drop 0.18s ease-out;
++		}
++		@keyframes drop {
++			from {
++				opacity: 0;
++				transform: translateY(-0.35rem);
++			}
++		}
++	}
++</style>
 diff --git a/apps/web/src/lib/components/modals/ContributeModal.svelte b/apps/web/src/lib/components/modals/ContributeModal.svelte
 index 90b62e5..3fbee15 100644
 --- a/apps/web/src/lib/components/modals/ContributeModal.svelte
@@ -3955,7 +4107,7 @@ index e0c22d7..f73a9e1 100644
  				{/if}
  			</div>
 diff --git a/apps/web/src/lib/components/views/TreeView.svelte b/apps/web/src/lib/components/views/TreeView.svelte
-index 5eb9db6..2bb9918 100644
+index 5eb9db6..3825425 100644
 --- a/apps/web/src/lib/components/views/TreeView.svelte
 +++ b/apps/web/src/lib/components/views/TreeView.svelte
 @@ -1,7 +1,9 @@
@@ -4051,7 +4203,7 @@ index 5eb9db6..2bb9918 100644
  		const rad = Math.min(10, Math.abs(ex - sx) / 2, Math.abs(my - sy));
  		const dir = ex > sx ? 1 : -1;
  		return `M${sx} ${sy}V${my - rad}Q${sx} ${my} ${sx + dir * rad} ${my}H${ex - dir * rad}Q${ex} ${my} ${ex} ${my + rad}V${ey}`;
-@@ -225,21 +231,214 @@
+@@ -225,21 +231,234 @@
  
  	const edges = $derived.by(() => {
  		if (isFan) return [];
@@ -4167,6 +4319,26 @@ index 5eb9db6..2bb9918 100644
 +			if (worldEl) gsap.killTweensOf(worldEl.querySelectorAll('.node, .ring'));
 +		};
 +	});
++	/** The relationship path: the thread draws itself, then the people arrive along it. */
++	let ladderEl: HTMLOListElement | null = $state(null);
++	const pathKey = $derived(isPath ? `${rootId}|${pathTarget?.id ?? ''}` : '');
++	$effect(() => {
++		if (!pathKey) return;
++		let live = true;
++		void settled().then(() => {
++			if (!live || !ladderEl || prefersReducedMotion()) return;
++			const spine = ladderEl.querySelector('.spine');
++			const rows = ladderEl.querySelectorAll('.rung-row');
++			const steps = ladderEl.querySelectorAll('.rung-step');
++			if (spine) gsap.from(spine, { scaleY: 0, duration: 0.75, ease: 'power2.inOut' });
++			gsap.from(rows, { opacity: 0, y: 14, duration: 0.5, stagger: 0.07, ease: 'power3.out', clearProps: 'opacity,transform' });
++			gsap.from(steps, { opacity: 0, duration: 0.4, delay: 0.16, stagger: 0.07, ease: 'power2.out', clearProps: 'opacity' });
++		});
++		return () => {
++			live = false;
++			if (ladderEl) gsap.killTweensOf(ladderEl.querySelectorAll('.spine, .rung-row, .rung-step'));
++		};
++	});
 +	/** A click runs along the clicked person's own lines and lands on each relative in turn. */
 +	$effect(() => {
 +		const id = archiveStore.selectedPersonId;
@@ -4268,7 +4440,7 @@ index 5eb9db6..2bb9918 100644
  	// The thread from the selected person back to the focal root.
  	const lineage = $derived.by(() => {
  		const nodes = new Set<string>();
-@@ -374,7 +573,7 @@
+@@ -374,7 +593,7 @@
  		return Array.from({ length: max }, (_, i) => ({
  			gen: i + 1,
  			r: root + (i + 1) * ringWidth,
@@ -4277,7 +4449,7 @@ index 5eb9db6..2bb9918 100644
  		}));
  	});
  
-@@ -437,13 +636,17 @@
+@@ -437,13 +656,17 @@
  		while (completeness.get(full + 1)?.filled === 2 ** (full + 1)) full += 1;
  		const gap = completeness.get(full + 1);
  		const base = rootPerson?.generation;
@@ -4300,7 +4472,7 @@ index 5eb9db6..2bb9918 100644
  		};
  	});
  
-@@ -475,8 +678,8 @@
+@@ -475,8 +698,8 @@
  				return {
  					rel,
  					pos: level.pos,
@@ -4311,7 +4483,7 @@ index 5eb9db6..2bb9918 100644
  					frac: slots
  						? {
  								text: `${fmtInt(slots.filled)}/${fmtSlots(slots.slots)}`,
-@@ -627,6 +830,17 @@
+@@ -627,6 +850,17 @@
  		const cy = root.y + root.height / 2;
  		const shallow = layout.maxGenerationUp + layout.maxGenerationDown <= 4;
  
@@ -4329,7 +4501,7 @@ index 5eb9db6..2bb9918 100644
  		if (!vertical) {
  			if (!shallow) {
  				const k = clamp(availW / Math.max(1, b.width), 0.05, 0.8);
-@@ -771,7 +985,7 @@
+@@ -771,7 +1005,7 @@
  			const resized = lastStage.w !== 0 && (Math.abs(lastStage.w - w) > 2 || Math.abs(lastStage.h - h) > 2);
  			lastStage = { w, h };
  			if (isPath) return;
@@ -4338,7 +4510,7 @@ index 5eb9db6..2bb9918 100644
  				moveTo(homeCamera(), true, 350);
  				return;
  			}
-@@ -779,6 +993,10 @@
+@@ -779,6 +1013,10 @@
  			const occ = layout.occurrenceByPersonId[selected]?.[0];
  			const node = occ ? nodeByOcc.get(occ) : undefined;
  			if (!node) return;
@@ -4349,7 +4521,7 @@ index 5eb9db6..2bb9918 100644
  			const left = cam.x + (isFan ? node.x - 40 : node.x) * cam.k;
  			const right = cam.x + (isFan ? node.x + 40 : node.x + node.width) * cam.k;
  			let dx = 0;
-@@ -1041,7 +1259,7 @@
+@@ -1041,7 +1279,7 @@
  <div class="tree-view view-in">
  	<!-- Toolbar -->
  	<div class="toolbar">
@@ -4358,7 +4530,7 @@ index 5eb9db6..2bb9918 100644
  			{#each MODES as m (m.id)}
  				<button type="button" aria-pressed={mode === m.id} onclick={() => setMode(m.id)} title={m.label}>
  					<Icon name={m.icon} size={14} />
-@@ -1052,7 +1270,7 @@
+@@ -1052,7 +1290,7 @@
  		</div>
  
  		<div class="perspective">
@@ -4367,7 +4539,7 @@ index 5eb9db6..2bb9918 100644
  			<div class="pop-anchor">
  				<button
  					type="button"
-@@ -1062,16 +1280,16 @@
+@@ -1062,16 +1300,16 @@
  					onclick={() => (picker = picker === 'root' ? null : 'root')}
  				>
  					<Icon name="target" size={14} />
@@ -4388,7 +4560,7 @@ index 5eb9db6..2bb9918 100644
  							excludeId={isPath ? null : rootId}
  							onpick={viewAs}
  						/>
-@@ -1079,7 +1297,7 @@
+@@ -1079,7 +1317,7 @@
  				{/if}
  			</div>
  			{#if rootId !== bundle.probandId}
@@ -4397,7 +4569,7 @@ index 5eb9db6..2bb9918 100644
  					<Icon name="home" size={15} />
  				</button>
  			{/if}
-@@ -1090,24 +1308,30 @@
+@@ -1090,24 +1328,30 @@
  				type="button"
  				class="icon-btn icon-btn--line"
  				disabled={isFan}
@@ -4434,7 +4606,7 @@ index 5eb9db6..2bb9918 100644
  						</option>
  					{/each}
  				</select>
-@@ -1119,24 +1343,24 @@
+@@ -1119,24 +1363,24 @@
  				onclick={() => (notablesOpen = !notablesOpen)}
  			>
  				<TierMark tier={1} size={10} />
@@ -4465,7 +4637,7 @@ index 5eb9db6..2bb9918 100644
  		</div>
  	</div>
  
-@@ -1148,7 +1372,7 @@
+@@ -1148,7 +1392,7 @@
  		bind:clientWidth={stageW}
  		bind:clientHeight={stageH}
  		role="application"
@@ -4474,7 +4646,7 @@ index 5eb9db6..2bb9918 100644
  		tabindex="0"
  		onpointerdown={onPointerDown}
  		onpointermove={onPointerMove}
-@@ -1159,33 +1383,40 @@
+@@ -1159,33 +1403,40 @@
  		{#if isPath}
  			<div class="ladder scroll-y" data-no-pan style:padding-left="{leftInset}px">
  				{#if weakest}
@@ -4525,7 +4697,7 @@ index 5eb9db6..2bb9918 100644
  							</p>
  							<div class="weak-foot">
  								<span class="weak-meter">
-@@ -1195,7 +1426,7 @@
+@@ -1195,7 +1446,7 @@
  								<span class="weak-actions">
  									<button type="button" class="btn btn--sm" onclick={inspectWeakest}>
  										<Icon name="target" size={13} />
@@ -4534,7 +4706,7 @@ index 5eb9db6..2bb9918 100644
  									</button>
  									<button
  										type="button"
-@@ -1203,7 +1434,7 @@
+@@ -1203,35 +1454,38 @@
  										onclick={() => ui.openIntake('submit-document', { personId: weakest.subject.id })}
  									>
  										<Icon name="upload" size={13} />
@@ -4543,28 +4715,62 @@ index 5eb9db6..2bb9918 100644
  									</button>
  								</span>
  							</div>
-@@ -1221,13 +1452,17 @@
+ 						{/if}
+ 					</section>
+ 				{/if}
+-				<ol class="rungs">
++				<ol class="rungs" bind:this={ladderEl}>
++					<span class="spine" aria-hidden="true"></span>
+ 					{#each vnodes as v, i (v.id)}
+ 						{const weak = $derived(i > 0 && weakest !== null && !weakest.sound && weakest.index === i - 1)}
+-						<li class="rung">
++						<li class={['rung', i === 0 && 'is-root', i === vnodes.length - 1 && i > 0 && 'is-target']}>
+ 							{#if i > 0}
+ 								<div
+ 									class={['rung-step', weak && 'weakest']}
+ 									data-grade={v.stepGrade}
  									data-weakest={weak ? '' : undefined}
  								>
- 									<Icon name={v.step === 'child' ? 'arrow-down' : v.step === 'spouse' ? 'swap' : 'arrow-up'} size={12} />
+-									<Icon name={v.step === 'child' ? 'arrow-down' : v.step === 'spouse' ? 'swap' : 'arrow-up'} size={12} />
 -									<span class="kicker">{v.step === 'spouse' ? 'married' : `${v.step} of the above`}</span>
-+									<span class="kicker">{he()
-+										? `${v.step === 'spouse' ? t('Spouse') : v.step === 'child' ? t('Child') : t('Parent')} של מי שמעל`
-+										: v.step === 'spouse'
-+											? 'married'
-+											: `${v.step} of the above`}</span>
- 									{#if v.stepGrade}
- 										<span class="step-grade">{GRADE_LABEL[v.stepGrade]}</span>
- 									{:else if v.stepWithheld}
+-									{#if v.stepGrade}
+-										<span class="step-grade">{GRADE_LABEL[v.stepGrade]}</span>
+-									{:else if v.stepWithheld}
 -										<span class="step-grade">Withheld, not graded</span>
-+										<span class="step-grade">{t('Withheld, not graded')}</span>
- 									{/if}
+-									{/if}
 -									{#if weak}<span class="tag tag--solid">Weakest link</span>{/if}
++									<span class="step-chip">
++										<Icon name={v.step === 'child' ? 'arrow-down' : v.step === 'spouse' ? 'swap' : 'arrow-up'} size={11} />
++										<span class="kicker">{v.step === 'spouse' ? t('Spouse') : v.step === 'child' ? t('Child') : t('Parent')}</span>
++										{#if v.stepGrade}
++											<span class="step-grade">{GRADE_LABEL[v.stepGrade]}</span>
++										{:else if v.stepWithheld}
++											<span class="step-grade">{t('Withheld, not graded')}</span>
++										{/if}
++									</span>
 +									{#if weak}<span class="tag tag--solid">{t('Weakest link')}</span>{/if}
  								</div>
  							{/if}
  							<div class="rung-row">
-@@ -1259,7 +1494,7 @@
+-								<span class="num rung-gen">{v.gen}</span>
++								<span class="num rung-gen" aria-hidden="true">{v.gen}</span>
+ 								<button
+ 									type="button"
+ 									class={[
+@@ -1250,7 +1504,11 @@
+ 										<span class="num rung-sub truncate">{v.sub}</span>
+ 									</span>
+ 									{#if !v.node.person.isRedactedPlaceholder}
+-										<ConfidenceMeter conf={v.conf} variant="label" size="sm" />
++										<ConfidenceMeter
++											conf={v.conf}
++											variant={i === 0 || i === vnodes.length - 1 || weak ? 'label' : 'bars'}
++											size="sm"
++										/>
+ 									{/if}
+ 								</button>
+ 							</div>
+@@ -1259,7 +1517,7 @@
  				</ol>
  			</div>
  		{:else}
@@ -4573,7 +4779,7 @@ index 5eb9db6..2bb9918 100644
  			<g transform="translate({cam.x} {cam.y}) scale({cam.k})">
  				{#if isFan}
  					{#each fanRings as ring (ring.gen)}
-@@ -1271,8 +1506,8 @@
+@@ -1271,8 +1529,8 @@
  							role="button"
  							tabindex="-1"
  							aria-label={v.node.person.isRedactedPlaceholder
@@ -4584,7 +4790,7 @@ index 5eb9db6..2bb9918 100644
  							class={[
  								'slice',
  								v.node.side === 'root' && 'root',
-@@ -1287,8 +1522,8 @@
+@@ -1287,8 +1545,8 @@
  							onclick={() => onNodeClick(v)}
  						>
  							<title>{v.node.person.isRedactedPlaceholder
@@ -4595,7 +4801,7 @@ index 5eb9db6..2bb9918 100644
  						</path>
  						{#if v.tier === 2 && v.node.side !== 'root'}
  							<path class="marquee-arc" d={outerArc(v.node)} />
-@@ -1320,14 +1555,40 @@
+@@ -1320,14 +1578,40 @@
  							dominant-baseline="hanging"
  						>{ring.label}</text>
  					{/each}
@@ -4637,7 +4843,7 @@ index 5eb9db6..2bb9918 100644
  				{/if}
  			</g>
  		</svg>
-@@ -1335,21 +1596,27 @@
+@@ -1335,21 +1619,27 @@
  		{#if !isFan}
  			<div
  				class="world"
@@ -4666,7 +4872,7 @@ index 5eb9db6..2bb9918 100644
  						data-bars={v.conf.bars}
  						data-grade={v.conf.epistemic}
  						data-tier={v.tier}
-@@ -1360,13 +1627,24 @@
+@@ -1360,13 +1650,24 @@
  						role="button"
  						tabindex="0"
  						aria-label={v.node.person.isRedactedPlaceholder
@@ -4693,7 +4899,7 @@ index 5eb9db6..2bb9918 100644
  						{#if v.step}<span class="n-step kicker">{v.step}</span>{/if}
  						<span class="n-top">
  							{#if v.tier}<span class="n-mark"><TierMark tier={v.tier} size={10} /></span>{/if}
-@@ -1376,23 +1654,23 @@
+@@ -1376,23 +1677,23 @@
  						<span class="n-sub num">{v.sub}</span>
  						<span class="n-foot">
  							{#if v.node.person.isRedactedPlaceholder}
@@ -4724,7 +4930,7 @@ index 5eb9db6..2bb9918 100644
  								{/if}
  							{/if}
  						</span>
-@@ -1404,7 +1682,9 @@
+@@ -1404,7 +1705,9 @@
  								type="button"
  								class="n-beyond num"
  								data-no-pan
@@ -4735,7 +4941,7 @@ index 5eb9db6..2bb9918 100644
  								onclick={(e) => {
  									e.stopPropagation();
  									viewAs(v.node.personId);
-@@ -1418,8 +1698,8 @@
+@@ -1418,8 +1721,8 @@
  								type="button"
  								class="n-reroot"
  								data-no-pan
@@ -4746,7 +4952,7 @@ index 5eb9db6..2bb9918 100644
  								onclick={(e) => {
  									e.stopPropagation();
  									viewAs(v.node.personId);
-@@ -1430,6 +1710,9 @@
+@@ -1430,6 +1733,9 @@
  						{/if}
  					</div>
  				{/each}
@@ -4756,7 +4962,7 @@ index 5eb9db6..2bb9918 100644
  			</div>
  		{/if}
  
-@@ -1460,30 +1743,30 @@
+@@ -1460,30 +1766,30 @@
  		<!-- Relationship path banner -->
  		{#if isPath && layout.relationshipPath}
  			<div class="path-banner float" data-no-pan>
@@ -4796,7 +5002,7 @@ index 5eb9db6..2bb9918 100644
  									excludeId={rootId}
  									onpick={(id) => {
  										picker = null;
-@@ -1499,13 +1782,18 @@
+@@ -1499,13 +1805,18 @@
  
  		{#if descendantEmpty || pathMissing}
  			<div class="empty-card float" data-no-pan>
@@ -4819,7 +5025,7 @@ index 5eb9db6..2bb9918 100644
  					{/if}
  				</p>
  				{#if descendantEmpty}
-@@ -1523,7 +1811,7 @@
+@@ -1523,7 +1834,7 @@
  
  		<!-- Notables rail: the significance hierarchy as a jump list -->
  		{#if notablesOpen && !ui.isMobile}
@@ -4828,7 +5034,7 @@ index 5eb9db6..2bb9918 100644
  				{@render notablesBody()}
  			</aside>
  		{/if}
-@@ -1532,12 +1820,12 @@
+@@ -1532,12 +1843,12 @@
  		{#if !isPath}
  		<div class="controls" data-no-pan>
  			<div class="zoom float">
@@ -4845,7 +5051,7 @@ index 5eb9db6..2bb9918 100644
  			</div>
  			{#if layout.nodes.length > 3 && clipped}
  				<!-- svelte-ignore a11y_no_static_element_interactions -->
-@@ -1582,15 +1870,20 @@
+@@ -1582,15 +1893,20 @@
  
  		<!-- Legend -->
  		<div class="legend float" data-no-pan>
@@ -4869,7 +5075,7 @@ index 5eb9db6..2bb9918 100644
  				<span class="legend-tiers">
  					<TierMark tier={1} size={10} label="numeral" />
  					<TierMark tier={2} size={10} label="numeral" />
-@@ -1598,17 +1891,18 @@
+@@ -1598,17 +1914,18 @@
  					<TierMark tier={4} size={10} label="numeral" />
  				</span>
  			</span>
@@ -4891,7 +5097,7 @@ index 5eb9db6..2bb9918 100644
  		<ul>
  			{#each tier1 as n (n.person.id)}
  				{@render notableRow(n.person, 1, n.confidence)}
-@@ -1617,7 +1911,7 @@
+@@ -1617,7 +1934,7 @@
  	{/if}
  	{#if tier2.list.length > 0}
  		<p class="kicker rail-tier">
@@ -4900,7 +5106,7 @@ index 5eb9db6..2bb9918 100644
  			<span class="num">{tier2.here}/{tier2.total}</span>
  		</p>
  		<ul>
-@@ -1627,7 +1921,7 @@
+@@ -1627,7 +1944,7 @@
  		</ul>
  	{/if}
  	{#if tier1.length === 0 && tier2.list.length === 0}
@@ -4909,7 +5115,7 @@ index 5eb9db6..2bb9918 100644
  	{/if}
  {/snippet}
  
-@@ -1636,7 +1930,7 @@
+@@ -1636,7 +1953,7 @@
  		<button
  			type="button"
  			class="rail-main"
@@ -4918,7 +5124,7 @@ index 5eb9db6..2bb9918 100644
  			onclick={() => {
  				if (ui.isMobile) notablesOpen = false;
  				jumpTo(person.id);
-@@ -1649,13 +1943,13 @@
+@@ -1649,13 +1966,13 @@
  			</span>
  		</button>
  		{#if inView.has(person.id)}
@@ -4935,7 +5141,7 @@ index 5eb9db6..2bb9918 100644
  				onclick={() => {
  					if (ui.isMobile) notablesOpen = false;
  					archiveStore.setPathTarget(person.id);
-@@ -1667,8 +1961,8 @@
+@@ -1667,8 +1984,8 @@
  		<button
  			type="button"
  			class="icon-btn rail-act"
@@ -4946,7 +5152,7 @@ index 5eb9db6..2bb9918 100644
  			onclick={() => {
  				if (ui.isMobile) notablesOpen = false;
  				viewAs(person.id);
-@@ -1682,7 +1976,7 @@
+@@ -1682,7 +1999,7 @@
  {#if notablesOpen && ui.isMobile}
  	<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
  	<div class="sheet-scrim" onclick={() => (notablesOpen = false)} in:fadeIn out:fadeOut></div>
@@ -4955,7 +5161,7 @@ index 5eb9db6..2bb9918 100644
  		<div class="sheet-grabber" aria-hidden="true"></div>
  		{@render notablesBody()}
  	</div>
-@@ -1832,7 +2126,19 @@
+@@ -1832,7 +2149,19 @@
  		stroke-dasharray: 1.5 3;
  	}
  	.edge.spouse {
@@ -4976,7 +5182,7 @@ index 5eb9db6..2bb9918 100644
  	}
  	.edge.lineage {
  		stroke: var(--accent);
-@@ -1856,6 +2162,31 @@
+@@ -1856,6 +2185,31 @@
  			background-color 120ms ease-out,
  			border-color 120ms ease-out;
  	}
@@ -5008,7 +5214,7 @@ index 5eb9db6..2bb9918 100644
  	/* Confidence → the weight and continuity of the card's own outline. */
  	.node[data-bars='5'] {
  		border-color: var(--ink);
-@@ -1902,6 +2233,49 @@
+@@ -1902,6 +2256,49 @@
  	.node.lineage:not(.root) {
  		border-color: var(--accent-line);
  	}
@@ -5058,7 +5264,7 @@ index 5eb9db6..2bb9918 100644
  	.node.selected {
  		outline: calc(2px / var(--k)) solid var(--accent);
  		outline-offset: calc(2px / var(--k));
-@@ -2097,6 +2471,86 @@
+@@ -2097,6 +2494,86 @@
  		color: var(--on-accent);
  	}
  
@@ -5145,6 +5351,179 @@ index 5eb9db6..2bb9918 100644
  	/* Semantic zoom · compact: one line of name, screen-constant type. */
  	.world[data-zoom='compact'] .node {
  		justify-content: center;
+@@ -2453,33 +2930,67 @@
+ 		-webkit-user-select: text;
+ 	}
+ 	.rungs {
+-		width: min(560px, 100%);
++		position: relative;
++		width: min(520px, 100%);
+ 		margin: 0 auto;
++		--spine: 34px;
+ 		/* Resolved here so the focal card can invert without a circular var(). */
+ 		--root-ink: var(--ink);
+ 		--root-paper: var(--paper);
+ 	}
++	/* One thread runs the whole way down; the people are strung on it. */
++	.spine {
++		position: absolute;
++		inset-block: 26px;
++		inset-inline-start: calc(var(--spine) / 2);
++		width: 1.5px;
++		margin-inline-start: -0.75px;
++		background: linear-gradient(to bottom, transparent, var(--line-strong) 8%, var(--line-strong) 92%, transparent);
++		transform-origin: top;
++	}
++	.rung {
++		position: relative;
++	}
+ 	.rung-step {
++		position: relative;
+ 		display: flex;
+ 		align-items: center;
+ 		gap: 8px;
+-		height: 26px;
+-		margin-left: 44px;
+-		padding-left: 21px;
+-		border-left: 1.5px solid var(--accent);
+-		color: var(--accent);
+-	}
+-	.rung-step .kicker {
+-		color: var(--ink-3);
++		min-height: 36px;
++		/* The label hangs off the thread, close enough to belong to it. */
++		padding-inline-start: calc(var(--spine) / 2 + 12px);
+ 	}
+ 	/* The thread itself carries the grade: solid, dashed, dotted. */
+-	.rung-step[data-grade='likely'] {
+-		border-left-style: dashed;
++	.rung-step::before {
++		content: '';
++		position: absolute;
++		inset-block: 0;
++		inset-inline-start: calc(var(--spine) / 2);
++		width: 1.5px;
++		margin-inline-start: -0.75px;
++		background: var(--accent);
++	}
++	.rung-step[data-grade='likely']::before {
++		background: repeating-linear-gradient(to bottom, var(--accent) 0 5px, transparent 5px 10px);
++		width: 1.5px;
+ 	}
+-	.rung-step[data-grade='candidate'],
+-	.rung-step[data-grade='disputed'] {
+-		border-left-style: dotted;
+-		border-left-width: 2px;
++	.rung-step[data-grade='candidate']::before,
++	.rung-step[data-grade='disputed']::before {
++		background: repeating-linear-gradient(to bottom, var(--accent) 0 2px, transparent 2px 7px);
++	}
++	.step-chip {
++		display: inline-flex;
++		align-items: center;
++		gap: 6px;
++		padding: 3px 10px 3px 8px;
++		border: 1px solid var(--line);
++		border-radius: 999px;
++		background: var(--paper);
++		color: var(--accent);
++		white-space: nowrap;
++	}
++	.step-chip .kicker {
++		color: var(--ink-3);
+ 	}
+ 	.step-grade {
+ 		font-size: 11px;
+@@ -2487,17 +2998,21 @@
+ 	}
+ 	.step-grade::before {
+ 		content: '·';
+-		margin-right: 8px;
++		margin-inline-end: 6px;
+ 	}
+ 	.rung-step.weakest {
+-		height: 34px;
++		min-height: 42px;
++	}
++	.rung-step.weakest .step-chip {
++		border-color: var(--ink-3);
+ 	}
+ 	.rung-step.weakest .step-grade {
+ 		font-weight: 500;
+ 		color: var(--ink);
+ 	}
++	/* The warning stands beside the step it is about, not across the room. */
+ 	.rung-step .tag {
+-		margin-left: auto;
++		margin-inline-start: 2px;
+ 	}
+ 
+ 	.weak {
+@@ -2569,30 +3084,54 @@
+ 		gap: 8px;
+ 	}
+ 	.rung-row {
++		position: relative;
+ 		display: grid;
+-		grid-template-columns: 32px minmax(0, 1fr);
++		grid-template-columns: var(--spine) minmax(0, 1fr);
+ 		align-items: center;
+ 		gap: 12px;
+ 	}
++	/* The generation marker is the node: it sits on the thread and names the step. */
+ 	.rung-gen {
+-		font-size: 10.5px;
++		display: grid;
++		place-items: center;
++		justify-self: center;
++		width: 23px;
++		height: 23px;
++		border: 1px solid var(--line-strong);
++		border-radius: 50%;
++		background: var(--paper);
++		font-size: 10px;
++		line-height: 1;
+ 		color: var(--ink-3);
+-		text-align: right;
++	}
++	.rung.is-root .rung-gen {
++		border-color: var(--ink);
++		background: var(--ink);
++		color: var(--paper);
++	}
++	.rung.is-target .rung-gen {
++		border-color: var(--accent);
++		color: var(--accent);
+ 	}
+ 	.rung-card {
+ 		display: grid;
+ 		grid-template-columns: 14px minmax(0, 1fr) auto;
+ 		align-items: center;
+ 		gap: 9px;
+-		min-height: 48px;
+-		padding: 6px 12px 6px 11px;
+-		border: 1px solid var(--line-strong);
+-		border-radius: 5px;
++		min-height: 52px;
++		padding: 7px 13px 7px 12px;
++		border: 1px solid var(--line);
++		border-radius: 8px;
+ 		background: var(--surface);
+-		text-align: left;
++		text-align: start;
+ 		transition:
+-			background-color 120ms ease-out,
+-			border-color 120ms ease-out;
++			background-color 140ms ease-out,
++			border-color 140ms ease-out,
++			transform 140ms ease-out;
++	}
++	.rung-card:hover {
++		border-color: var(--ink-3);
++		transform: translateY(-1px);
+ 	}
+ 	.rung-card[data-bars='5'] {
+ 		border-color: var(--ink);
 diff --git a/apps/web/src/lib/engine/tree-layout.ts b/apps/web/src/lib/engine/tree-layout.ts
 index c21407d..14372ef 100644
 --- a/apps/web/src/lib/engine/tree-layout.ts

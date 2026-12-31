@@ -249,6 +249,11 @@ def main():
     up, todo = set(), [START]
     while todo:
         for q in filter(None, parents.get(todo.pop(), ())): up.add(q); todo.append(q)
+    # What changed lately, newest first: the site shows it behind a "what is new" button.
+    # Add a line here with every finding or document you put in, newest first.
+    (DATA / "updates.json").write_text(json.dumps([
+        {"date": "2026-12-31", "he": "דוגמה: מצבה חדשה נמצאה, ושם האב נכנס לעץ.", "en": "Example: a headstone was found, and the father's name went into the tree."},
+    ], ensure_ascii=False, indent=1))
     print(f"OK: {len(PEOPLE)} people, {len(up)} direct ancestors, {len(en_b['media'])} pictures, living people {'shown' if SHOW_LIVING else 'hidden'}, {len(missing)} texts without Hebrew")
 
 

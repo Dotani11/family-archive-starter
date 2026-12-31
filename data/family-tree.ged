@@ -1,0 +1,109 @@
+0 HEAD
+1 SOUR FamilyArchive
+1 GEDC
+2 VERS 5.5.1
+2 FORM LINEAGE-LINKED
+1 CHAR UTF-8
+1 SUBM @U1@
+0 @U1@ SUBM
+1 NAME Family
+0 @I001@ INDI
+1 NAME Noa /Example/
+1 SEX F
+1 NAME נועה דוגמה
+2 TYPE aka
+1 RESN privacy
+1 NOTE The starting point of this tree.
+1 SOUR @S_FAM@
+1 FAMC @F1@
+0 @I002@ INDI
+1 NAME Amos /Example/
+1 SEX M
+1 NAME עמוס דוגמה
+2 TYPE aka
+1 RESN privacy
+1 NOTE Father of the person the tree starts from.
+1 SOUR @S_FAM@
+1 FAMS @F1@
+1 FAMC @F2@
+0 @I003@ INDI
+1 NAME Rina /Sample/
+1 SEX F
+1 NAME רינה סמפל
+2 TYPE aka
+1 RESN privacy
+1 NOTE Mother of the person the tree starts from.
+1 SOUR @S_FAM@
+1 FAMS @F1@
+0 @I004@ INDI
+1 NAME Baruch /Example/
+1 SEX M
+1 NAME ברוך דוגמה
+2 TYPE aka
+1 BIRT
+2 DATE 12 MAR 1901
+2 PLAC Exampletown
+1 DEAT
+2 DATE 4 JUN 1970
+2 PLAC Haifa, Israel
+1 BURI
+2 PLAC Haifa, Israel
+1 NOTE His birth entry names his parents as Yosef and Dina.
+1 NOTE A Baruch Example, aged 34, is on a passenger list of 1935. The name and the age fit, so this is probably him. The list names no relatives, so it is not proof.
+1 SOUR @S_REG@
+1 SOUR @S_LST@
+1 FAMS @F2@
+1 FAMC @F3@
+0 @I005@ INDI
+1 NAME Miriam /Model/
+1 SEX F
+1 NAME מרים מודל
+2 TYPE aka
+1 BIRT
+2 DATE ABT 1908
+1 DEAT Y
+1 NOTE Baruch's wife. The family does not remember her parents.
+1 SOUR @S_FAM@
+1 FAMS @F2@
+0 @I006@ INDI
+1 NAME Yosef /Example/
+1 SEX M
+1 NAME יוסף דוגמה
+2 TYPE aka
+1 DEAT Y
+1 NOTE Named as the father in Baruch's birth entry.
+1 SOUR @S_REG@
+1 FAMS @F3@
+0 @I007@ INDI
+1 NAME Dina //
+1 SEX F
+1 NAME דינה
+2 TYPE aka
+1 DEAT Y
+1 NOTE Named as the mother in Baruch's birth entry. Her birth surname is not given.
+1 SOUR @S_REG@
+1 FAMS @F3@
+0 @F1@ FAM
+1 HUSB @I002@
+1 WIFE @I003@
+1 CHIL @I001@
+0 @F2@ FAM
+1 HUSB @I004@
+1 WIFE @I005@
+1 CHIL @I002@
+0 @F3@ FAM
+1 HUSB @I006@
+1 WIFE @I007@
+1 CHIL @I004@
+0 @S_FAM@ SOUR
+1 TITL Family information
+1 PUBL Told by the family, 2026
+0 @S_REG@ SOUR
+1 TITL Birth register of Exampletown, 1901
+1 PUBL Entry 12, read from the scanned page
+1 NOTE https://example.org/register/12
+0 @S_LST@ SOUR
+1 TITL Passenger list, 1935
+1 PUBL A name and an age only
+1 NOTE https://example.org/list/7
+0 TRLR

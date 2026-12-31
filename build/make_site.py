@@ -18,4 +18,5 @@ for name in ("published-bundle.json", "published-bundle.he.json"):
             Image.open(SRC / m["src"]).convert("RGB").save(SITE / "family" / jpg, quality=90)
         m.update(src=jpg, mimeType="image/jpeg")
     (SITE / "family" / name).write_text(json.dumps(b, ensure_ascii=False))
+shutil.copy(ROOT / "data/updates.json", SITE / "family/updates.json")   # the "what is new" list
 print("site ready:", len(b["people"]), "people,", len(b["media"]), "pictures")

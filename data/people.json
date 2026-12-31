@@ -1,0 +1,166 @@
+{
+ "start": "I001",
+ "sources": {
+  "FAM": [
+   "Family information",
+   "Told by the family, 2026",
+   ""
+  ],
+  "REG": [
+   "Birth register of Exampletown, 1901",
+   "Entry 12, read from the scanned page",
+   "https://example.org/register/12"
+  ],
+  "LST": [
+   "Passenger list, 1935",
+   "A name and an age only",
+   "https://example.org/list/7"
+  ]
+ },
+ "people": [
+  {
+   "id": "I001",
+   "name": "Noa Example",
+   "he": "נועה דוגמה",
+   "sex": "F",
+   "living": true,
+   "grade": "family",
+   "facts": [
+    [
+     "The starting point of this tree.",
+     "FAM"
+    ]
+   ],
+   "parents": [
+    "I002",
+    "I003"
+   ]
+  },
+  {
+   "id": "I002",
+   "name": "Amos Example",
+   "he": "עמוס דוגמה",
+   "sex": "M",
+   "living": true,
+   "grade": "family",
+   "facts": [
+    [
+     "Father of the person the tree starts from.",
+     "FAM"
+    ]
+   ],
+   "parents": [
+    "I004",
+    "I005"
+   ]
+  },
+  {
+   "id": "I003",
+   "name": "Rina Sample",
+   "he": "רינה סמפל",
+   "sex": "F",
+   "living": true,
+   "grade": "family",
+   "facts": [
+    [
+     "Mother of the person the tree starts from.",
+     "FAM"
+    ]
+   ],
+   "parents": []
+  },
+  {
+   "id": "I004",
+   "name": "Baruch Example",
+   "he": "ברוך דוגמה",
+   "sex": "M",
+   "living": false,
+   "grade": "record",
+   "born": [
+    "12 MAR 1901",
+    "Exampletown"
+   ],
+   "died": [
+    "4 JUN 1970",
+    "Haifa, Israel"
+   ],
+   "buried": "Haifa, Israel",
+   "occupation": "Carpenter",
+   "facts": [
+    [
+     "His birth entry names his parents as Yosef and Dina.",
+     "REG"
+    ],
+    [
+     "A Baruch Example, aged 34, is on a passenger list of 1935. The name and the age fit, so this is probably him. The list names no relatives, so it is not proof.",
+     "LST"
+    ]
+   ],
+   "parents": [
+    "I006",
+    "I007"
+   ]
+  },
+  {
+   "id": "I005",
+   "name": "Miriam Model",
+   "he": "מרים מודל",
+   "sex": "F",
+   "living": false,
+   "grade": "family",
+   "born": [
+    "ABT 1908",
+    ""
+   ],
+   "died": [
+    "Y",
+    ""
+   ],
+   "facts": [
+    [
+     "Baruch's wife. The family does not remember her parents.",
+     "FAM"
+    ]
+   ],
+   "parents": []
+  },
+  {
+   "id": "I006",
+   "name": "Yosef Example",
+   "he": "יוסף דוגמה",
+   "sex": "M",
+   "living": false,
+   "grade": "record",
+   "died": [
+    "Y",
+    ""
+   ],
+   "facts": [
+    [
+     "Named as the father in Baruch's birth entry.",
+     "REG"
+    ]
+   ],
+   "parents": []
+  },
+  {
+   "id": "I007",
+   "name": "Dina",
+   "he": "דינה",
+   "sex": "F",
+   "living": false,
+   "grade": "record",
+   "died": [
+    "Y",
+    ""
+   ],
+   "facts": [
+    [
+     "Named as the mother in Baruch's birth entry. Her birth surname is not given.",
+     "REG"
+    ]
+   ],
+   "parents": []
+  }
+ ]
+}

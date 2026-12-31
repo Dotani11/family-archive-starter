@@ -1,3 +1,15 @@
+diff --git a/apps/web/package.json b/apps/web/package.json
+index 81f0517..2eb0bce 100644
+--- a/apps/web/package.json
++++ b/apps/web/package.json
+@@ -14,6 +14,7 @@
+   "dependencies": {
+     "@found/core": "workspace:*",
+     "fflate": "^0.8.2",
++    "gsap": "3.13.0",
+     "maplibre-gl": "^5.3.0",
+     "pmtiles": "^4.3.0",
+     "topojson-client": "^3.1.0",
 diff --git a/apps/web/src/lib/components/AppHeader.svelte b/apps/web/src/lib/components/AppHeader.svelte
 index 9fe0645..3ee4913 100644
 --- a/apps/web/src/lib/components/AppHeader.svelte
@@ -3933,18 +3945,21 @@ index e0c22d7..f73a9e1 100644
  				{/if}
  			</div>
 diff --git a/apps/web/src/lib/components/views/TreeView.svelte b/apps/web/src/lib/components/views/TreeView.svelte
-index 5eb9db6..8ceb433 100644
+index 5eb9db6..9ed9732 100644
 --- a/apps/web/src/lib/components/views/TreeView.svelte
 +++ b/apps/web/src/lib/components/views/TreeView.svelte
-@@ -2,6 +2,7 @@
- 	import { onDestroy, untrack } from 'svelte';
+@@ -1,7 +1,9 @@
+ <script lang="ts">
+-	import { onDestroy, untrack } from 'svelte';
++	import { onDestroy, tick as settled, untrack } from 'svelte';
++	import { gsap } from 'gsap';
  	import type { EpistemicGrade, PublicPerson } from '@found/core/schema';
  	import Icon, { type IconName } from '../Icon.svelte';
 +	import { getPrimaryPortrait, markPortraitBroken } from '$lib/ui/portraits.svelte';
  	import ConfidenceMeter from '../ConfidenceMeter.svelte';
  	import TierMark from '../TierMark.svelte';
  	import PersonPicker from '../PersonPicker.svelte';
-@@ -16,6 +17,7 @@
+@@ -16,6 +18,7 @@
  	} from '$lib/engine';
  	import { archiveStore } from '$lib/stores/archive.svelte';
  	import { ui } from '$lib/ui/ui.svelte';
@@ -3952,7 +3967,7 @@ index 5eb9db6..8ceb433 100644
  	import {
  		GRADE_LABEL,
  		GRADE_NOTE,
-@@ -36,11 +38,12 @@
+@@ -36,11 +39,12 @@
  	import { fadeIn, fadeOut, popIn, popOut, sheetIn, sheetOut } from '$lib/ui/motion';
  
  	const MODES: Array<{ id: TreePerspective; label: string; short: string; icon: IconName }> = [
@@ -3970,7 +3985,7 @@ index 5eb9db6..8ceb433 100644
  	];
  
  	type Cam = { x: number; y: number; k: number };
-@@ -58,7 +61,7 @@
+@@ -58,7 +62,7 @@
  	let stageH = $state(0);
  	let cam = $state.raw<Cam>({ x: 0, y: 0, k: 1 });
  	let dragging = $state(false);
@@ -3979,7 +3994,7 @@ index 5eb9db6..8ceb433 100644
  	let picker = $state<null | 'root' | 'target'>(null);
  
  	const STORE_DEPTH = 8;
-@@ -66,8 +69,9 @@
+@@ -66,8 +70,9 @@
  	let autoDepth = $state(4);
  	let autoResolved = $state(false);
  
@@ -3991,7 +4006,7 @@ index 5eb9db6..8ceb433 100644
  
  	function layoutAt(generations: number): TreeLayoutResult {
  		return computeTreeLayout(bundle, {
-@@ -115,6 +119,7 @@
+@@ -115,6 +120,7 @@
  		beyond: number;
  	}
  
@@ -3999,7 +4014,7 @@ index 5eb9db6..8ceb433 100644
  	const STEP_WORD = { parent: 'parent', child: 'child', spouse: 'spouse' } as const;
  
  	// How many recorded ancestors sit beyond the edge of the current window.
-@@ -174,7 +179,7 @@
+@@ -174,7 +180,7 @@
  				id: node.occurrenceId,
  				name: personDisplayName(person),
  				sub: person.isRedactedPlaceholder
@@ -4008,7 +4023,7 @@ index 5eb9db6..8ceb433 100644
  					: place
  						? `${lifespan(person)} · ${place}`
  						: lifespan(person),
-@@ -206,7 +211,7 @@
+@@ -206,7 +212,7 @@
  			const ex = r.x;
  			const ey = r.y + r.height / 2;
  			if (Math.abs(ey - sy) < 0.5) return `M${sx} ${sy}H${ex}`;
@@ -4017,7 +4032,7 @@ index 5eb9db6..8ceb433 100644
  			const rad = Math.min(10, Math.abs(ey - sy) / 2, Math.abs(mx - sx));
  			const dir = ey > sy ? 1 : -1;
  			return `M${sx} ${sy}H${mx - rad}Q${mx} ${sy} ${mx} ${sy + dir * rad}V${ey - dir * rad}Q${mx} ${ey} ${mx + rad} ${ey}H${ex}`;
-@@ -217,7 +222,7 @@
+@@ -217,7 +223,7 @@
  		const ex = bn.x + bn.width / 2;
  		const ey = bn.y;
  		if (Math.abs(ex - sx) < 0.5) return `M${sx} ${sy}V${ey}`;
@@ -4026,17 +4041,20 @@ index 5eb9db6..8ceb433 100644
  		const rad = Math.min(10, Math.abs(ex - sx) / 2, Math.abs(my - sy));
  		const dir = ex > sx ? 1 : -1;
  		return `M${sx} ${sy}V${my - rad}Q${sx} ${my} ${sx + dir * rad} ${my}H${ex - dir * rad}Q${ex} ${my} ${ex} ${my + rad}V${ey}`;
-@@ -225,7 +230,7 @@
+@@ -225,21 +231,209 @@
  
  	const edges = $derived.by(() => {
  		if (isFan) return [];
 -		const out: Array<{ id: string; d: string; epistemic: string; spouse: boolean }> = [];
-+		const out: Array<{ id: string; d: string; epistemic: string; spouse: boolean; married: { x: number; y: number } | null }> = [];
++		const out: Array<{ id: string; from: string; to: string; d: string; epistemic: string; spouse: boolean; married: { x: number; y: number } | null }> = [];
  		for (const edge of layout.edges) {
  			const a = nodeByOcc.get(edge.fromOccurrenceId);
  			const b = nodeByOcc.get(edge.toOccurrenceId);
-@@ -234,12 +239,46 @@
+ 			if (!a || !b) continue;
+ 			out.push({
  				id: edge.id,
++				from: edge.fromPersonId,
++				to: edge.toPersonId,
  				d: elbow(a, b, edge),
  				epistemic: edge.epistemic,
 -				spouse: edge.kind === 'spouse' || edge.kind === 'partner'
@@ -4050,6 +4068,112 @@ index 5eb9db6..8ceb433 100644
  		return out;
  	});
  
++	// --- Whole family: couples as one unit, one line per family ---
++
++	/** Cards of a couple sit in one frame this far outside them. */
++	const FRAME = 6;
++	const couples = $derived.by(() => {
++		if (!isFamily) return [];
++		return layout.edges.flatMap((edge) => {
++			if (edge.kind !== 'spouse' && edge.kind !== 'partner') return [];
++			const a = nodeByOcc.get(edge.fromOccurrenceId);
++			const b = nodeByOcc.get(edge.toOccurrenceId);
++			if (!a || !b) return [];
++			const x = Math.min(a.x, b.x) - FRAME;
++			const y = Math.min(a.y, b.y) - FRAME;
++			const w = Math.abs(a.x - b.x) + a.width + FRAME * 2;
++			const h = Math.abs(a.y - b.y) + a.height + FRAME * 2;
++			return [{ id: edge.id, a, b, x, y, w, h, rx: vertical ? x + w / 2 : x, ry: vertical ? y + h : y + h / 2 }];
++		});
++	});
++	interface FamilyLine { id: string; from: string[]; to: string; d: string; epistemic: string; gen: number }
++	/** One line stands for both parents: it is coloured when either of them ties the child in. */
++	function kinOfLine(line: FamilyLine): Kin | 'off' | undefined {
++		const all = line.from.map((from) => kinOfEdge(from, line.to, false));
++		return all.find((k) => k && k !== 'off') ?? all[0];
++	}
++	/** From the couple's ring (or a lone parent) along the family's own lane to each child. */
++	const familyLines = $derived.by(() => {
++		if (!isFamily) return [];
++		const byChild = new Map<string, TreeDisplayEdge[]>();
++		for (const edge of layout.edges) {
++			if (edge.kind === 'spouse' || edge.kind === 'partner') continue;
++			byChild.set(edge.toOccurrenceId, [...(byChild.get(edge.toOccurrenceId) ?? []), edge]);
++		}
++		const groups = new Map<string, FamilyLine[]>();
++		for (const [childId, list] of byChild) {
++			const child = nodeByOcc.get(childId);
++			if (!child) continue;
++			const pair = couples.find((c) => list.length === 2 && list.every((e) => e.fromOccurrenceId === c.a.occurrenceId || e.fromOccurrenceId === c.b.occurrenceId));
++			for (const edge of pair ? list.slice(0, 1) : list) {
++				const parent = nodeByOcc.get(edge.fromOccurrenceId);
++				if (!parent) continue;
++				// Work in (along, across): along runs from child to parent.
++				const from = pair
++					? vertical ? [-pair.ry, pair.rx] : [pair.rx, pair.ry]
++					: vertical ? [-(parent.y + parent.height), parent.x + parent.width / 2] : [parent.x, parent.y + parent.height / 2];
++				const to = vertical ? [-child.y, child.x + child.width / 2] : [child.x + child.width, child.y + child.height / 2];
++				const [fa, fc] = from as [number, number];
++				const [ta, tc] = to as [number, number];
++				const turn = ta + (fa - ta) * (edge.lane ?? 0.5);
++				const p = (along: number, across: number) => (vertical ? `${across} ${-along}` : `${along} ${across}`);
++				const r = Math.min(12, Math.abs(fc - tc) / 2);
++				const s = tc > fc ? 1 : -1;
++				const d = r < 0.5
++					? `M${p(fa, fc)}L${p(ta, tc)}`
++					: `M${p(fa, fc)}L${p(turn + r, fc)}Q${p(turn, fc)} ${p(turn, fc + s * r)}L${p(turn, tc - s * r)}Q${p(turn, tc)} ${p(turn - r, tc)}L${p(ta, tc)}`;
++				const key = list.map((e) => e.fromPersonId).sort().join('|');
++				groups.set(key, [...(groups.get(key) ?? []), { id: edge.id, from: pair ? list.map((e) => e.fromPersonId) : [edge.fromPersonId], to: edge.toPersonId, d, epistemic: edge.epistemic, gen: child.generation }]);
++			}
++		}
++		const lit = (lines: FamilyLine[]) => lines.some((l) => { const k = kinOfLine(l); return k && k !== 'off'; });
++		return [...groups.entries()].map(([key, lines]) => ({ key, lines, lit: lit(lines) })).sort((a, b) => Number(a.lit) - Number(b.lit));
++	});
++
++	// --- Motion ---
++
++	let worldEl: HTMLDivElement | null = $state(null);
++	let linksEl: SVGSVGElement | null = $state(null);
++	const drawIn = (paths: SVGPathElement[], delay: (p: SVGPathElement) => number, duration: number) => {
++		for (const path of paths) {
++			const length = path.getTotalLength();
++			gsap.fromTo(path, { strokeDasharray: length, strokeDashoffset: length }, { strokeDashoffset: 0, duration, delay: delay(path), ease: 'power2.inOut', clearProps: 'strokeDasharray,strokeDashoffset' });
++		}
++	};
++	/** The family grows out of the focal person, a generation at a time. */
++	const growKey = $derived(isFamily && stageW > 0 && stageH > 0 ? `${rootId}|${layout.orientation}` : '');
++	$effect(() => {
++		if (!growKey) return;
++		let live = true;
++		void settled().then(() => {
++			if (!live || !worldEl || !linksEl || prefersReducedMotion()) return;
++			const wait = (el: Element) => Math.abs(Number(el.getAttribute('data-gen'))) * 0.11;
++			const shift = vertical ? { y: 24 } : { x: -24 };
++			gsap.from(worldEl.querySelectorAll('.node, .ring'), { opacity: 0, ...shift, duration: 0.5, delay: (_i: number, el: Element) => wait(el), ease: 'power3.out', clearProps: 'opacity,transform' });
++			drawIn([...linksEl.querySelectorAll<SVGPathElement>('path.family')], wait, 0.7);
++		});
++		return () => {
++			live = false;
++			if (worldEl) gsap.killTweensOf(worldEl.querySelectorAll('.node, .ring'));
++		};
++	});
++	/** A click runs along the clicked person's own lines and lands on each relative in turn. */
++	$effect(() => {
++		const id = archiveStore.selectedPersonId;
++		if (!id || !isFamily) return;
++		void settled().then(() => {
++			if (!worldEl || !linksEl || prefersReducedMotion() || kin.size === 0) return;
++			const own = layout.nodes.find((n) => n.personId === id)?.generation ?? 0;
++			const wait = (el: Element) => Math.abs(Number(el.getAttribute('data-gen')) - own) * 0.12;
++			drawIn([...linksEl.querySelectorAll<SVGPathElement>('path.family[data-kin]:not([data-kin="off"])')], wait, 0.55);
++			gsap.fromTo(
++				worldEl.querySelectorAll('.node[data-kin]:not([data-kin="off"])'),
++				{ scale: 0.94 },
++				{ scale: 1, duration: 0.5, delay: (_i: number, el: Element) => wait(el), ease: 'back.out(2.2)', clearProps: 'transform,scale' }
++			);
++		});
++	});
++
 +	// Says in words who is whose brother or sister: the shared line to the parents is easy to miss.
 +	const siblingLabels = $derived.by(() => {
 +		if (isFan || isPath) return [];
@@ -4073,17 +4197,63 @@ index 5eb9db6..8ceb433 100644
 +				return {
 +					id: node.occurrenceId,
 +					text: name ? `${word} ${name}` : he() ? 'אחים' : 'Siblings',
-+					x: node.x + node.width / 2,
-+					y: node.y - 3
++					// Top-down, the family's line comes in at the middle: the words stand beside it.
++					x: node.x + node.width / 2 + (isFamily && vertical ? 8 : 0),
++					y: node.y - (isFamily ? 11 : 3)
 +				};
 +			});
 +		});
 +	});
 +
++	// The clicked person's own family, by how each one is related to them; everyone else steps back.
++	type Kin = 'self' | 'up' | 'down' | 'sib' | 'spouse';
++	const kin = $derived.by(() => {
++		const out = new Map<string, Kin>();
++		const id = archiveStore.selectedPersonId;
++		if (!id || isFan || isPath || !inView.has(id)) return out;
++		const children = new Map<string, string[]>();
++		for (const [child, parents] of parentsOf) for (const p of parents) children.set(p, [...(children.get(p) ?? []), child]);
++		out.set(id, 'self');
++		const walk = (from: string, links: Map<string, string[]>, kind: Kin) => {
++			for (const next of links.get(from) ?? []) {
++				if (out.has(next)) continue;
++				out.set(next, kind);
++				walk(next, links, kind);
++			}
++		};
++		walk(id, parentsOf, 'up');
++		walk(id, children, 'down');
++		for (const p of parentsOf.get(id) ?? []) for (const s of children.get(p) ?? []) if (!out.has(s)) out.set(s, 'sib');
++		const partners = [
++			...bundle.relationships.flatMap((rel) =>
++				rel.kind !== 'spouse' && rel.kind !== 'partner' ? [] : rel.fromId === id ? [rel.toId] : rel.toId === id ? [rel.fromId] : []
++			),
++			...(children.get(id) ?? []).flatMap((c) => parentsOf.get(c) ?? [])
++		];
++		for (const p of partners) if (!out.has(p)) out.set(p, 'spouse');
++		return out;
++	});
++	/** Which colour a line takes: only the lines that join the clicked person to their own family. */
++	function kinOfEdge(from: string, to: string, couple: boolean): Kin | 'off' | undefined {
++		if (kin.size === 0) return undefined;
++		const a = kin.get(from);
++		const b = kin.get(to);
++		if (!a || !b) return 'off';
++		if (couple) return a === 'self' || b === 'self' ? 'spouse' : a === 'up' && b === 'up' ? 'up' : 'off';
++		if (a === 'up') return b === 'sib' ? 'sib' : 'up';
++		return b === 'down' ? 'down' : 'off';
++	}
++	const KIN_KEY = $derived<Array<{ kind: Kin; label: string }>>([
++		{ kind: 'up', label: t('Parents and ancestors') },
++		{ kind: 'sib', label: t('Brothers and sisters') },
++		{ kind: 'spouse', label: t('Husband or wife') },
++		{ kind: 'down', label: t('Children and descendants') }
++	]);
++
  	// The thread from the selected person back to the focal root.
  	const lineage = $derived.by(() => {
  		const nodes = new Set<string>();
-@@ -374,7 +413,7 @@
+@@ -374,7 +568,7 @@
  		return Array.from({ length: max }, (_, i) => ({
  			gen: i + 1,
  			r: root + (i + 1) * ringWidth,
@@ -4092,7 +4262,7 @@ index 5eb9db6..8ceb433 100644
  		}));
  	});
  
-@@ -437,13 +476,17 @@
+@@ -437,13 +631,17 @@
  		while (completeness.get(full + 1)?.filled === 2 ** (full + 1)) full += 1;
  		const gap = completeness.get(full + 1);
  		const base = rootPerson?.generation;
@@ -4115,7 +4285,7 @@ index 5eb9db6..8ceb433 100644
  		};
  	});
  
-@@ -475,8 +518,8 @@
+@@ -475,8 +673,8 @@
  				return {
  					rel,
  					pos: level.pos,
@@ -4126,7 +4296,45 @@ index 5eb9db6..8ceb433 100644
  					frac: slots
  						? {
  								text: `${fmtInt(slots.filled)}/${fmtSlots(slots.slots)}`,
-@@ -1041,7 +1084,7 @@
+@@ -627,6 +825,17 @@
+ 		const cy = root.y + root.height / 2;
+ 		const shallow = layout.maxGenerationUp + layout.maxGenerationDown <= 4;
+ 
++		if (isFamily) {
++			// Names must be readable; what does not fit is a drag away, and the map shows where.
++			const k = clamp(vertical ? availH / b.height : availW / b.width, ui.isMobile ? 0.5 : 0.62, 0.9);
++			const wide = b.width * k > availW;
++			const tall = b.height * k > availH;
++			return {
++				k,
++				x: vertical || !wide ? leftInset + availW / 2 - (wide ? cx : (b.minX + b.maxX) / 2) * k : leftInset + 12 - b.minX * k,
++				y: !vertical || !tall ? PAD_TOP + availH / 2 - (tall ? cy : (b.minY + b.maxY) / 2) * k : stageH - PAD_BOTTOM - b.maxY * k
++			};
++		}
+ 		if (!vertical) {
+ 			if (!shallow) {
+ 				const k = clamp(availW / Math.max(1, b.width), 0.05, 0.8);
+@@ -771,7 +980,7 @@
+ 			const resized = lastStage.w !== 0 && (Math.abs(lastStage.w - w) > 2 || Math.abs(lastStage.h - h) > 2);
+ 			lastStage = { w, h };
+ 			if (isPath) return;
+-			if (resized && !userMoved) {
++			if (resized && !userMoved && !(isFamily && selected)) {
+ 				moveTo(homeCamera(), true, 350);
+ 				return;
+ 			}
+@@ -779,6 +988,10 @@
+ 			const occ = layout.occurrenceByPersonId[selected]?.[0];
+ 			const node = occ ? nodeByOcc.get(occ) : undefined;
+ 			if (!node) return;
++			if (isFamily) {
++				moveTo({ ...cam, x: leftInset + (w - leftInset) / 2 - (node.x + node.width / 2) * cam.k, y: h / 2 - (node.y + node.height / 2) * cam.k }, true, 450);
++				return;
++			}
+ 			const left = cam.x + (isFan ? node.x - 40 : node.x) * cam.k;
+ 			const right = cam.x + (isFan ? node.x + 40 : node.x + node.width) * cam.k;
+ 			let dx = 0;
+@@ -1041,7 +1254,7 @@
  <div class="tree-view view-in">
  	<!-- Toolbar -->
  	<div class="toolbar">
@@ -4135,7 +4343,7 @@ index 5eb9db6..8ceb433 100644
  			{#each MODES as m (m.id)}
  				<button type="button" aria-pressed={mode === m.id} onclick={() => setMode(m.id)} title={m.label}>
  					<Icon name={m.icon} size={14} />
-@@ -1052,7 +1095,7 @@
+@@ -1052,7 +1265,7 @@
  		</div>
  
  		<div class="perspective">
@@ -4144,7 +4352,7 @@ index 5eb9db6..8ceb433 100644
  			<div class="pop-anchor">
  				<button
  					type="button"
-@@ -1062,16 +1105,16 @@
+@@ -1062,16 +1275,16 @@
  					onclick={() => (picker = picker === 'root' ? null : 'root')}
  				>
  					<Icon name="target" size={14} />
@@ -4165,7 +4373,7 @@ index 5eb9db6..8ceb433 100644
  							excludeId={isPath ? null : rootId}
  							onpick={viewAs}
  						/>
-@@ -1079,7 +1122,7 @@
+@@ -1079,7 +1292,7 @@
  				{/if}
  			</div>
  			{#if rootId !== bundle.probandId}
@@ -4174,7 +4382,7 @@ index 5eb9db6..8ceb433 100644
  					<Icon name="home" size={15} />
  				</button>
  			{/if}
-@@ -1090,24 +1133,30 @@
+@@ -1090,24 +1303,30 @@
  				type="button"
  				class="icon-btn icon-btn--line"
  				disabled={isFan}
@@ -4211,7 +4419,7 @@ index 5eb9db6..8ceb433 100644
  						</option>
  					{/each}
  				</select>
-@@ -1119,24 +1168,24 @@
+@@ -1119,24 +1338,24 @@
  				onclick={() => (notablesOpen = !notablesOpen)}
  			>
  				<TierMark tier={1} size={10} />
@@ -4242,7 +4450,7 @@ index 5eb9db6..8ceb433 100644
  		</div>
  	</div>
  
-@@ -1148,7 +1197,7 @@
+@@ -1148,7 +1367,7 @@
  		bind:clientWidth={stageW}
  		bind:clientHeight={stageH}
  		role="application"
@@ -4251,7 +4459,7 @@ index 5eb9db6..8ceb433 100644
  		tabindex="0"
  		onpointerdown={onPointerDown}
  		onpointermove={onPointerMove}
-@@ -1159,33 +1208,40 @@
+@@ -1159,33 +1378,40 @@
  		{#if isPath}
  			<div class="ladder scroll-y" data-no-pan style:padding-left="{leftInset}px">
  				{#if weakest}
@@ -4302,7 +4510,7 @@ index 5eb9db6..8ceb433 100644
  							</p>
  							<div class="weak-foot">
  								<span class="weak-meter">
-@@ -1195,7 +1251,7 @@
+@@ -1195,7 +1421,7 @@
  								<span class="weak-actions">
  									<button type="button" class="btn btn--sm" onclick={inspectWeakest}>
  										<Icon name="target" size={13} />
@@ -4311,7 +4519,7 @@ index 5eb9db6..8ceb433 100644
  									</button>
  									<button
  										type="button"
-@@ -1203,7 +1259,7 @@
+@@ -1203,7 +1429,7 @@
  										onclick={() => ui.openIntake('submit-document', { personId: weakest.subject.id })}
  									>
  										<Icon name="upload" size={13} />
@@ -4320,7 +4528,7 @@ index 5eb9db6..8ceb433 100644
  									</button>
  								</span>
  							</div>
-@@ -1221,13 +1277,17 @@
+@@ -1221,13 +1447,17 @@
  									data-weakest={weak ? '' : undefined}
  								>
  									<Icon name={v.step === 'child' ? 'arrow-down' : v.step === 'spouse' ? 'swap' : 'arrow-up'} size={12} />
@@ -4341,7 +4549,16 @@ index 5eb9db6..8ceb433 100644
  								</div>
  							{/if}
  							<div class="rung-row">
-@@ -1271,8 +1331,8 @@
+@@ -1259,7 +1489,7 @@
+ 				</ol>
+ 			</div>
+ 		{:else}
+-		<svg class="links" width={stageW} height={stageH} aria-hidden={!isFan}>
++		<svg class="links" bind:this={linksEl} width={stageW} height={stageH} aria-hidden={!isFan}>
+ 			<g transform="translate({cam.x} {cam.y}) scale({cam.k})">
+ 				{#if isFan}
+ 					{#each fanRings as ring (ring.gen)}
+@@ -1271,8 +1501,8 @@
  							role="button"
  							tabindex="-1"
  							aria-label={v.node.person.isRedactedPlaceholder
@@ -4352,7 +4569,7 @@ index 5eb9db6..8ceb433 100644
  							class={[
  								'slice',
  								v.node.side === 'root' && 'root',
-@@ -1287,8 +1347,8 @@
+@@ -1287,8 +1517,8 @@
  							onclick={() => onNodeClick(v)}
  						>
  							<title>{v.node.person.isRedactedPlaceholder
@@ -4363,7 +4580,33 @@ index 5eb9db6..8ceb433 100644
  						</path>
  						{#if v.tier === 2 && v.node.side !== 'root'}
  							<path class="marquee-arc" d={outerArc(v.node)} />
-@@ -1327,7 +1387,15 @@
+@@ -1320,14 +1550,40 @@
+ 							dominant-baseline="hanging"
+ 						>{ring.label}</text>
+ 					{/each}
++				{:else if isFamily}
++					{#each couples as c (c.id)}
++						<rect class="couple" data-kin={kinOfEdge(c.a.personId, c.b.personId, true)} x={c.x} y={c.y} width={c.w} height={c.h} rx="11" />
++					{/each}
++					{#each familyLines as family (family.key)}
++						<g>
++							{#each family.lines as line (line.id)}<path class="halo" d={line.d} />{/each}
++							{#each family.lines as line (line.id)}
++								<path class="edge family" data-e={line.epistemic} data-gen={line.gen} data-kin={kinOfLine(line)} d={line.d} />
++							{/each}
++						</g>
++					{/each}
++					{#if zoomTier !== 'galaxy'}
++						{#each siblingLabels as label (label.id)}
++							<text class="sibling" x={label.x} y={label.y} style:font-size="{Math.min(11 / cam.k, 17)}px" style:direction="ltr" text-anchor={vertical ? 'start' : 'middle'}>{label.text}</text>
++						{/each}
++					{/if}
+ 				{:else}
+ 					{#each edges as edge (edge.id)}
+ 						<path
+-							class={['edge', edge.spouse && 'spouse', (isPath || lineage.edgeIds.has(edge.id)) && 'lineage']}
++							class={['edge', edge.spouse && 'spouse', (isPath || (kin.size === 0 && lineage.edgeIds.has(edge.id))) && 'lineage']}
++							data-kin={kinOfEdge(edge.from, edge.to, edge.spouse)}
  							data-e={edge.epistemic}
  							d={edge.d}
  						/>
@@ -4379,9 +4622,11 @@ index 5eb9db6..8ceb433 100644
  				{/if}
  			</g>
  		</svg>
-@@ -1336,14 +1404,17 @@
+@@ -1335,21 +1591,27 @@
+ 		{#if !isFan}
  			<div
  				class="world"
++				bind:this={worldEl}
  				data-zoom={zoomTier}
 +				data-family={isFamily ? '' : undefined}
  				data-vertical={vertical ? '' : undefined}
@@ -4396,8 +4641,17 @@ index 5eb9db6..8ceb433 100644
 +							portrait && 'has-portrait',
  							v.node.side === 'root' && 'root',
  							archiveStore.selectedPersonId === v.node.personId && 'selected',
- 							lineage.nodes.has(v.id) && 'lineage',
-@@ -1360,13 +1431,24 @@
+-							lineage.nodes.has(v.id) && 'lineage',
++							kin.size === 0 && lineage.nodes.has(v.id) && 'lineage',
+ 							v.node.isRepeatOccurrence && 'repeat',
+ 							v.node.person.isRedactedPlaceholder && 'protected'
+ 						]}
++						data-kin={kin.size > 0 ? (kin.get(v.node.personId) ?? 'off') : undefined}
++						data-gen={v.node.generation}
+ 						data-bars={v.conf.bars}
+ 						data-grade={v.conf.epistemic}
+ 						data-tier={v.tier}
+@@ -1360,13 +1622,24 @@
  						role="button"
  						tabindex="0"
  						aria-label={v.node.person.isRedactedPlaceholder
@@ -4424,7 +4678,7 @@ index 5eb9db6..8ceb433 100644
  						{#if v.step}<span class="n-step kicker">{v.step}</span>{/if}
  						<span class="n-top">
  							{#if v.tier}<span class="n-mark"><TierMark tier={v.tier} size={10} /></span>{/if}
-@@ -1376,23 +1458,23 @@
+@@ -1376,23 +1649,23 @@
  						<span class="n-sub num">{v.sub}</span>
  						<span class="n-foot">
  							{#if v.node.person.isRedactedPlaceholder}
@@ -4455,7 +4709,7 @@ index 5eb9db6..8ceb433 100644
  								{/if}
  							{/if}
  						</span>
-@@ -1404,7 +1486,9 @@
+@@ -1404,7 +1677,9 @@
  								type="button"
  								class="n-beyond num"
  								data-no-pan
@@ -4466,7 +4720,7 @@ index 5eb9db6..8ceb433 100644
  								onclick={(e) => {
  									e.stopPropagation();
  									viewAs(v.node.personId);
-@@ -1418,8 +1502,8 @@
+@@ -1418,8 +1693,8 @@
  								type="button"
  								class="n-reroot"
  								data-no-pan
@@ -4477,7 +4731,17 @@ index 5eb9db6..8ceb433 100644
  								onclick={(e) => {
  									e.stopPropagation();
  									viewAs(v.node.personId);
-@@ -1460,30 +1544,30 @@
+@@ -1430,6 +1705,9 @@
+ 						{/if}
+ 					</div>
+ 				{/each}
++				{#each couples as c (c.id)}
++					<span class="ring" title={t('Married')} data-gen={c.a.generation} data-kin={kinOfEdge(c.a.personId, c.b.personId, true)} style:left="{c.rx - 11}px" style:top="{c.ry - 11}px">⚭</span>
++				{/each}
+ 			</div>
+ 		{/if}
+ 
+@@ -1460,30 +1738,30 @@
  		<!-- Relationship path banner -->
  		{#if isPath && layout.relationshipPath}
  			<div class="path-banner float" data-no-pan>
@@ -4517,7 +4781,7 @@ index 5eb9db6..8ceb433 100644
  									excludeId={rootId}
  									onpick={(id) => {
  										picker = null;
-@@ -1499,13 +1583,18 @@
+@@ -1499,13 +1777,18 @@
  
  		{#if descendantEmpty || pathMissing}
  			<div class="empty-card float" data-no-pan>
@@ -4540,7 +4804,7 @@ index 5eb9db6..8ceb433 100644
  					{/if}
  				</p>
  				{#if descendantEmpty}
-@@ -1523,7 +1612,7 @@
+@@ -1523,7 +1806,7 @@
  
  		<!-- Notables rail: the significance hierarchy as a jump list -->
  		{#if notablesOpen && !ui.isMobile}
@@ -4549,7 +4813,7 @@ index 5eb9db6..8ceb433 100644
  				{@render notablesBody()}
  			</aside>
  		{/if}
-@@ -1532,12 +1621,12 @@
+@@ -1532,12 +1815,12 @@
  		{#if !isPath}
  		<div class="controls" data-no-pan>
  			<div class="zoom float">
@@ -4566,9 +4830,15 @@ index 5eb9db6..8ceb433 100644
  			</div>
  			{#if layout.nodes.length > 3 && clipped}
  				<!-- svelte-ignore a11y_no_static_element_interactions -->
-@@ -1583,14 +1672,14 @@
+@@ -1582,15 +1865,20 @@
+ 
  		<!-- Legend -->
  		<div class="legend float" data-no-pan>
++			{#if kin.size > 0}
++				{#each KIN_KEY.filter((k) => [...kin.values()].includes(k.kind)) as k (k.kind)}
++					<span class="legend-group"><i class="kin-dot" data-kin={k.kind}></i><span class="kin-name">{k.label}</span></span>
++				{/each}
++			{:else}
  			<span class="legend-group">
 -				<span class="kicker">Ink · confidence</span>
 +				<span class="kicker">{t('Ink · confidence')}</span>
@@ -4584,7 +4854,14 @@ index 5eb9db6..8ceb433 100644
  				<span class="legend-tiers">
  					<TierMark tier={1} size={10} label="numeral" />
  					<TierMark tier={2} size={10} label="numeral" />
-@@ -1604,11 +1693,11 @@
+@@ -1598,17 +1886,18 @@
+ 					<TierMark tier={4} size={10} label="numeral" />
+ 				</span>
+ 			</span>
++			{/if}
+ 		</div>
+ 	</div>
+ </div>
  
  {#snippet notablesBody()}
  	<div class="rail-head">
@@ -4599,7 +4876,7 @@ index 5eb9db6..8ceb433 100644
  		<ul>
  			{#each tier1 as n (n.person.id)}
  				{@render notableRow(n.person, 1, n.confidence)}
-@@ -1617,7 +1706,7 @@
+@@ -1617,7 +1906,7 @@
  	{/if}
  	{#if tier2.list.length > 0}
  		<p class="kicker rail-tier">
@@ -4608,7 +4885,7 @@ index 5eb9db6..8ceb433 100644
  			<span class="num">{tier2.here}/{tier2.total}</span>
  		</p>
  		<ul>
-@@ -1627,7 +1716,7 @@
+@@ -1627,7 +1916,7 @@
  		</ul>
  	{/if}
  	{#if tier1.length === 0 && tier2.list.length === 0}
@@ -4617,7 +4894,7 @@ index 5eb9db6..8ceb433 100644
  	{/if}
  {/snippet}
  
-@@ -1636,7 +1725,7 @@
+@@ -1636,7 +1925,7 @@
  		<button
  			type="button"
  			class="rail-main"
@@ -4626,7 +4903,7 @@ index 5eb9db6..8ceb433 100644
  			onclick={() => {
  				if (ui.isMobile) notablesOpen = false;
  				jumpTo(person.id);
-@@ -1649,13 +1738,13 @@
+@@ -1649,13 +1938,13 @@
  			</span>
  		</button>
  		{#if inView.has(person.id)}
@@ -4643,7 +4920,7 @@ index 5eb9db6..8ceb433 100644
  				onclick={() => {
  					if (ui.isMobile) notablesOpen = false;
  					archiveStore.setPathTarget(person.id);
-@@ -1667,8 +1756,8 @@
+@@ -1667,8 +1956,8 @@
  		<button
  			type="button"
  			class="icon-btn rail-act"
@@ -4654,7 +4931,7 @@ index 5eb9db6..8ceb433 100644
  			onclick={() => {
  				if (ui.isMobile) notablesOpen = false;
  				viewAs(person.id);
-@@ -1682,7 +1771,7 @@
+@@ -1682,7 +1971,7 @@
  {#if notablesOpen && ui.isMobile}
  	<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
  	<div class="sheet-scrim" onclick={() => (notablesOpen = false)} in:fadeIn out:fadeOut></div>
@@ -4663,7 +4940,7 @@ index 5eb9db6..8ceb433 100644
  		<div class="sheet-grabber" aria-hidden="true"></div>
  		{@render notablesBody()}
  	</div>
-@@ -1832,7 +1921,19 @@
+@@ -1832,7 +2121,19 @@
  		stroke-dasharray: 1.5 3;
  	}
  	.edge.spouse {
@@ -4684,7 +4961,7 @@ index 5eb9db6..8ceb433 100644
  	}
  	.edge.lineage {
  		stroke: var(--accent);
-@@ -1856,6 +1957,31 @@
+@@ -1856,6 +2157,31 @@
  			background-color 120ms ease-out,
  			border-color 120ms ease-out;
  	}
@@ -4716,13 +4993,66 @@ index 5eb9db6..8ceb433 100644
  	/* Confidence → the weight and continuity of the card's own outline. */
  	.node[data-bars='5'] {
  		border-color: var(--ink);
-@@ -2097,6 +2223,23 @@
+@@ -1902,6 +2228,49 @@
+ 	.node.lineage:not(.root) {
+ 		border-color: var(--accent-line);
+ 	}
++	/* A clicked person's family, each relation in its own colour. */
++	[data-kin='up'] {
++		--kin: oklch(0.6 0.15 250);
++	}
++	[data-kin='down'] {
++		--kin: oklch(0.6 0.14 150);
++	}
++	[data-kin='sib'] {
++		--kin: oklch(0.68 0.16 60);
++	}
++	[data-kin='spouse'] {
++		--kin: oklch(0.62 0.18 350);
++	}
++	.world .node[data-kin]:not([data-kin='off']):not([data-kin='self']) {
++		background: color-mix(in oklab, var(--kin) 24%, var(--surface));
++		border-color: var(--kin);
++		border-style: solid;
++		color: var(--ink);
++		box-shadow: none;
++	}
++	.world[data-zoom='galaxy'] .node[data-kin]:not([data-kin='off']):not([data-kin='self']) {
++		background: var(--kin);
++	}
++	.world .node[data-kin='off'] {
++		opacity: 0.3;
++	}
++	.edge[data-kin]:not([data-kin='off']) {
++		stroke: var(--kin);
++		stroke-width: 2.5;
++	}
++	.edge[data-kin='off'] {
++		opacity: 0.25;
++	}
++	.kin-dot {
++		width: 12px;
++		height: 12px;
++		border-radius: 3px;
++		background: var(--kin);
++	}
++	.kin-name {
++		font-size: 12.5px;
++		white-space: nowrap;
++	}
+ 	.node.selected {
+ 		outline: calc(2px / var(--k)) solid var(--accent);
+ 		outline-offset: calc(2px / var(--k));
+@@ -2097,6 +2466,86 @@
  		color: var(--on-accent);
  	}
  
 +	/* Whole family: shorter cards, so that everyone fits. */
 +	.world[data-family] .node {
++		justify-content: center;
++		gap: 3px;
 +		padding-block: 5px;
++		border-radius: 7px;
 +	}
 +	.world[data-family] .n-foot {
 +		display: none;
@@ -4737,11 +5067,71 @@ index 5eb9db6..8ceb433 100644
 +		font-size: 14px;
 +	}
 +
++	.world[data-family] .n-portrait {
++		border-radius: 6px 0 0 6px;
++	}
++	.world[data-family] .n-name {
++		text-align: start;
++	}
++	.world[data-family][data-zoom='compact'] .n-name {
++		display: -webkit-box;
++		-webkit-box-orient: vertical;
++		-webkit-line-clamp: 2;
++		line-clamp: 2;
++		white-space: normal;
++		line-height: 1.15;
++	}
++	.couple {
++		fill: var(--sunken);
++		stroke: var(--line);
++	}
++	.couple[data-kin='off'] {
++		opacity: 0.4;
++	}
++	.halo {
++		fill: none;
++		stroke: var(--paper);
++		stroke-width: 7;
++	}
++	.edge.family {
++		stroke-width: 1.5;
++		stroke-linecap: round;
++	}
++	.edge.family[data-kin]:not([data-kin='off']) {
++		stroke-width: 3;
++	}
++	.ring {
++		position: absolute;
++		z-index: 1;
++		display: grid;
++		place-items: center;
++		width: 22px;
++		height: 22px;
++		border: 1.5px solid var(--line-strong);
++		border-radius: 50%;
++		background: var(--paper);
++		font-size: 13px;
++		line-height: 1;
++		color: var(--ink-2);
++		pointer-events: none;
++	}
++	.ring[data-kin]:not([data-kin='off']) {
++		border-color: var(--kin);
++		background: var(--kin);
++		color: var(--paper);
++	}
++	.ring[data-kin='off'] {
++		opacity: 0.4;
++	}
++	.world[data-zoom='galaxy'] .ring {
++		display: none;
++	}
++
  	/* Semantic zoom · compact: one line of name, screen-constant type. */
  	.world[data-zoom='compact'] .node {
  		justify-content: center;
 diff --git a/apps/web/src/lib/engine/tree-layout.ts b/apps/web/src/lib/engine/tree-layout.ts
-index c21407d..bb09da3 100644
+index c21407d..14372ef 100644
 --- a/apps/web/src/lib/engine/tree-layout.ts
 +++ b/apps/web/src/lib/engine/tree-layout.ts
 @@ -6,7 +6,7 @@ import type {
@@ -4764,10 +5154,13 @@ index c21407d..bb09da3 100644
  }
  
  export interface TreeBounds {
-@@ -790,6 +794,365 @@ function buildOccurrenceIndex(nodes: TreeDisplayNode[]): Record<string, string[]
+@@ -790,6 +794,387 @@ function buildOccurrenceIndex(nodes: TreeDisplayNode[]): Record<string, string[]
  	return map;
  }
  
++/** Space between a husband and a wife in the whole-family view. */
++const COUPLE_GAP = 10;
++
 +/**
 + * Everyone in the archive once, a generation per level. Couples stay side by side and every
 + * family gets its own lane between levels, so no two families share a line.
@@ -4822,8 +5215,13 @@ index c21407d..bb09da3 100644
 +
 +	const horizontal = orientation === 'horizontal';
 +	const size = horizontal ? nodeHeight : nodeWidth;
-+	const step = size + 14; // between spouses
-+	const between = 26; // between neighbouring blocks
++	const step = size + COUPLE_GAP;
++	const familyOf = new Map<string, string>();
++	/** Brothers and sisters stand close; a wider space separates one family from the next. */
++	const spaceAfter = (a: Block, b: Block | undefined) => {
++		if (!b) return 0;
++		return a.members.some((m) => familyOf.has(m) && b.members.some((o) => familyOf.get(o) === familyOf.get(m))) ? 36 : 72;
++	};
 +	const span = (b: Block) => (b.members.length - 1) * step + size;
 +	const centre = (id: string) => {
 +		const b = blockOf.get(id)!;
@@ -4838,6 +5236,7 @@ index c21407d..bb09da3 100644
 +		const parents = parentsOf(id).map((p) => p.parentId);
 +		if (parents.length === 0) continue;
 +		const key = familyKey(id);
++		familyOf.set(id, key);
 +		const family = families.get(key) ?? { parents, children: [], gen: gen.get(id)!, lane: 0.5 };
 +		family.children.push(id);
 +		families.set(key, family);
@@ -4878,10 +5277,10 @@ index c21407d..bb09da3 100644
 +	const settle = (row: Block[], wish: number[]) => {
 +		const offsets: number[] = [];
 +		let run = 0;
-+		for (const b of row) {
++		row.forEach((b, i) => {
 +			offsets.push(run);
-+			run += span(b) + between;
-+		}
++			run += span(b) + spaceAfter(b, row[i + 1]);
++		});
 +		const pools: Array<{ sum: number; n: number }> = [];
 +		row.forEach((_, i) => {
 +			pools.push({ sum: wish[i]! - offsets[i]!, n: 1 });
@@ -4937,10 +5336,10 @@ index c21407d..bb09da3 100644
 +	const total = () => levels.reduce((sum, g) => sum + crossings(g) + SPLIT_COST * splits(g), 0);
 +	const pack = (row: Block[]) => {
 +		let at = row[0]!.pos;
-+		for (const b of row) {
++		row.forEach((b, i) => {
 +			b.pos = at;
-+			at += span(b) + between;
-+		}
++			at += span(b) + spaceAfter(b, row[i + 1]);
++		});
 +	};
 +	for (const row of rows.values()) pack(row);
 +	relax(20);
@@ -5036,7 +5435,7 @@ index c21407d..bb09da3 100644
 +		let shift = 0;
 +		for (const b of all) {
 +			const gap = b.pos - end;
-+			if (gap > between) shift += gap - between;
++			if (gap > 72) shift += gap - 72;
 +			end = Math.max(end, b.pos + span(b));
 +			b.pos -= shift;
 +		}
@@ -5051,7 +5450,7 @@ index c21407d..bb09da3 100644
 +	for (const g of levels) {
 +		const ends: number[] = [];
 +		const spans = [...families.values()].filter((f) => f.gen === g).map((f) => {
-+			const at = [...f.parents, ...f.children].map(centre);
++			const at = [mean(f.parents.map(centre)), ...f.children.map(centre)];
 +			return { f, from: Math.min(...at), to: Math.max(...at) };
 +		}).sort((a, b) => a.from - b.from);
 +		for (const s of spans) {
@@ -5060,6 +5459,19 @@ index c21407d..bb09da3 100644
 +			ends[lane] = s.to;
 +			s.f.lane = lane;
 +		}
++		// A child level with another family's parents would share their line, unless its own lane is the nearer one.
++		const shared = () =>
++			spans.reduce((sum, a) => sum + spans.filter((b) => b.f.lane > a.f.lane && b.f.children.some((c) => Math.abs(centre(c) - mean(a.f.parents.map(centre))) < 8)).length, 0);
++		const swap = (i: number, j: number) => {
++			for (const { f } of spans) f.lane = f.lane === i ? j : f.lane === j ? i : f.lane;
++		};
++		for (let i = 0; i < ends.length; i++)
++			for (let j = i + 1; j < ends.length; j++) {
++				const before = shared();
++				if (before === 0) break;
++				swap(i, j);
++				if (shared() >= before) swap(i, j);
++			}
 +		for (const s of spans) s.f.lane = (s.f.lane + 1) / (ends.length + 1);
 +		lanesIn.set(g, ends.length);
 +	}
@@ -5067,7 +5479,7 @@ index c21407d..bb09da3 100644
 +	let along = 0;
 +	for (const g of levels) {
 +		depthAt.set(g, along);
-+		along += (horizontal ? nodeWidth : nodeHeight) + Math.max(56, 16 * ((lanesIn.get(g) ?? 0) + 1));
++		along += (horizontal ? nodeWidth : nodeHeight) + 48 + 20 * ((lanesIn.get(g) ?? 0) + 1);
 +	}
 +
 +	const zero = depthAt.get(0)!;
@@ -5130,7 +5542,7 @@ index c21407d..bb09da3 100644
  export function computeTreeLayout(
  	bundle: PublishedBundle,
  	options: TreeLayoutOptions
-@@ -826,6 +1189,15 @@ export function computeTreeLayout(
+@@ -826,6 +1211,15 @@ export function computeTreeLayout(
  		};
  	}
  
@@ -5138,7 +5550,7 @@ index c21407d..bb09da3 100644
 +		const key = `${fallbackRootId}|${orientation}`;
 +		const cached = wholeFamilyCache.get(bundle) ?? new Map<string, TreeLayoutResult>();
 +		wholeFamilyCache.set(bundle, cached);
-+		const result = cached.get(key) ?? computeWholeFamily(index, fallbackRootId, orientation, options.nodeWidth ?? 200, options.nodeHeight ?? 48);
++		const result = cached.get(key) ?? computeWholeFamily(index, fallbackRootId, orientation, options.nodeWidth ?? 216, options.nodeHeight ?? 60);
 +		cached.set(key, result);
 +		return result;
 +	}
@@ -5146,7 +5558,7 @@ index c21407d..bb09da3 100644
  	// --- 5. Relationship Path Perspective ---
  	if (options.perspective === 'path') {
  		const targetId =
-@@ -1407,6 +1779,144 @@ export function computeTreeLayout(
+@@ -1407,6 +1801,144 @@ export function computeTreeLayout(
  		walk(tree, undefined);
  	};
  
@@ -5291,7 +5703,7 @@ index c21407d..bb09da3 100644
  	const rootOccId = nextOccId('root', fallbackRootId);
  	primaryByPerson.set(fallbackRootId, rootOccId);
  
-@@ -1473,6 +1983,12 @@ export function computeTreeLayout(
+@@ -1473,6 +2005,12 @@ export function computeTreeLayout(
  		);
  		assignDescendantCenters(descTree, 0);
  		emitDescendants(descTree, descTree.centerUnit, true);
@@ -5648,10 +6060,10 @@ index 916e007..2268a44 100644
  		return prettyCaption(title.split('/').pop() ?? title);
 diff --git a/apps/web/src/lib/ui/he.ts b/apps/web/src/lib/ui/he.ts
 new file mode 100644
-index 0000000..f516a66
+index 0000000..d1ff588
 --- /dev/null
 +++ b/apps/web/src/lib/ui/he.ts
-@@ -0,0 +1,824 @@
+@@ -0,0 +1,829 @@
 +/**
 + * Hebrew for the app's own chrome — labels, headings, buttons, empty states.
 + * Archive CONTENT (names, places, biographies, stories) is translated in the
@@ -5781,6 +6193,11 @@ index 0000000..f516a66
 +	'Contribute a document': 'תרמו מסמך',
 +	'Fading line: only one year is known': 'קו שמתפוגג: ידועה רק שנת הלידה או הפטירה',
 +	Grandparents: 'סבים וסבתות',
++	Married: 'נשואים',
++	'Parents and ancestors': 'הורים ואבות',
++	'Brothers and sisters': 'אחים ואחיות',
++	'Husband or wife': 'בן או בת זוג',
++	'Children and descendants': 'ילדים וצאצאים',
 +	'One life each, birth to death': 'קו אחד לכל חיים, מלידה לפטירה',
 +	'Darker is better proven': 'ככל שכהה יותר, מבוסס יותר',
 +	'Historically significant': 'בעל חשיבות היסטורית',
@@ -6599,3 +7016,24 @@ index 0000000..f0ddc8c
 +    }
 +  });
 +}
+diff --git a/bun.lock b/bun.lock
+index e724f1b..b386397 100644
+--- a/bun.lock
++++ b/bun.lock
+@@ -11,6 +11,7 @@
+       "dependencies": {
+         "@found/core": "workspace:*",
+         "fflate": "^0.8.2",
++        "gsap": "3.13.0",
+         "maplibre-gl": "^5.3.0",
+         "pmtiles": "^4.3.0",
+         "topojson-client": "^3.1.0",
+@@ -271,6 +272,8 @@
+ 
+     "gl-matrix": ["gl-matrix@3.4.4", "", {}, "sha512-latSnyDNt/8zYUB6VIJ6PCh2jBjJX6gnDsoCZ7LyW7GkqrD51EWwa9qCoGixj8YqBtETQK/xY7OmpTF8xz1DdQ=="],
+ 
++    "gsap": ["gsap@3.13.0", "", {}, "sha512-QL7MJ2WMjm1PHWsoFrAQH/J8wUeqZvMtHO58qdekHpCfhvhSL4gSiz6vJf5EeMP0LOn3ZCprL2ki/gjED8ghVw=="],
++
+     "is-reference": ["is-reference@3.0.3", "", { "dependencies": { "@types/estree": "^1.0.6" } }, "sha512-ixkJoqQvAP88E6wLydLGGqCJsrFUnqoH6HnaczB8XmDH1oaWU+xxdptvikTgaEhtZ53Ky6YXiBuUI2WXLMCwjw=="],
+ 
+     "json-stringify-pretty-compact": ["json-stringify-pretty-compact@4.0.0", "", {}, "sha512-3CNZ2DnrpByG9Nqj6Xo8vqbjT4F6N+tb4Gb28ESAZjYZ5yqvmc56J+/kuIwkaAMOyblTQhUW7PxMkUb8Q36N3Q=="],

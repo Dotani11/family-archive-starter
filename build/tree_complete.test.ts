@@ -46,6 +46,13 @@ for (const orientation of ["horizontal", "vertical"]) {
     expect(rels.filter((r) => gen.get(r.fromId) !== (gen.get(r.toId) as number) + (couple(r) ? 0 : 1))).toEqual([]);
     nodes.forEach((a: any, i: number) => nodes.slice(i + 1).forEach((b: any) =>
       expect(a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height).toBe(false)));
+    // No family's line runs along another family's.
+    const at = new Map<string, number>(nodes.map((n: any) => [n.personId, orientation === "vertical" ? n.x + n.width / 2 : n.y + n.height / 2]));
+    const lines = edges.filter((e: any) => !couple(e)).map((e: any) => {
+      const from = edges.filter((o: any) => !couple(o) && o.toPersonId === e.toPersonId).map((o: any) => o.fromPersonId).sort();
+      return { family: from.join("|"), level: gen.get(e.toPersonId), lane: e.lane, child: at.get(e.toPersonId)!, parents: from.reduce((sum: number, p: string) => sum + at.get(p)!, 0) / from.length };
+    });
+    expect(lines.filter((b: any) => lines.some((a: any) => a.family !== b.family && a.level === b.level && b.lane > a.lane && Math.abs(b.child - a.parents) < 3))).toEqual([]);
   });
 }
 

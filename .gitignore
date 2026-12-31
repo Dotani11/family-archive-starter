@@ -1,0 +1,11 @@
+__pycache__/
+.DS_Store
+.env*
+node_modules/
+.netlify/
+.tools/
+found/
+# Stay on this computer: other people's contact details, letters as sent, raw downloads.
+CONTACTS.md
+letters/sent/
+sources/private/

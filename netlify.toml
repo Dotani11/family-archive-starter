@@ -1,0 +1,8 @@
+# site/ is prebuilt by publish.sh; Netlify only serves it. Every path goes through
+# netlify/edge-functions/auth.js (Google sign-in).
+[build]
+  publish = "site"
+  edge_functions = "netlify/edge-functions"
+  # Each production deploy costs Netlify credits: skip it when only notes or data changed.
+  # Exit 0 = skip. Equal refs = no cached build, so deploy.
+  ignore = "[ \"$CACHED_COMMIT_REF\" != \"$COMMIT_REF\" ] && git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- site netlify netlify.toml"

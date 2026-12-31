@@ -2,7 +2,7 @@
 
 **Research**
 - **We tried to go only upwards.** The line stopped. The answers came from brothers, in-laws and cousins.
-- **Relatives were missing from the page.** The tree view showed one family and hid the wife's. Now the build stops if anybody's close family is missing from their tree.
+- **Relatives were missing from the page.** The tree view showed one family and hid the wife's. Now the tree opens on the whole family, says who is whose brother or sister, and the build stops if anybody is missing.
 - **We trusted an index.** It called a wife a father-in-law. The handwriting said "his wife".
 - **We believed a zero.** A filter in the link made every search come back empty.
 - **We reported a number from a summary**, and the archive's own page said something else. Take numbers from the source itself.

@@ -2776,7 +2776,7 @@ index 25f3b32..eff8fd3 100644
  		{/if}
  	</div>
 diff --git a/apps/web/src/lib/components/views/OverviewView.svelte b/apps/web/src/lib/components/views/OverviewView.svelte
-index cd58b00..16ce66c 100644
+index cd58b00..8390534 100644
 --- a/apps/web/src/lib/components/views/OverviewView.svelte
 +++ b/apps/web/src/lib/components/views/OverviewView.svelte
 @@ -12,6 +12,7 @@
@@ -2819,7 +2819,23 @@ index cd58b00..16ce66c 100644
  		const second =
  			proven > 0 && urgent > 0
  				? `${fmtInt(proven)} rest on named records; ${fmtInt(urgent)} urgent ${urgent === 1 ? 'question remains' : 'questions remain'} open.`
-@@ -63,17 +76,22 @@
+@@ -43,15 +56,8 @@
+ 		return [`${people}${depth}.`, second];
+ 	});
+ 
+-	/** The masthead's footprint over the plate, so no lifeline label runs under it. */
+-	const PLATE_TOP = 28;
+ 	let lifelineRows = $state(0);
+ 	const lifelinesDrawn = $derived(lifelineRows > 0);
+-	let introW = $state(0);
+-	let introH = $state(0);
+-	const reserve = $derived(
+-		ui.isMobile || introW === 0 ? null : { w: introW + 28, h: Math.max(0, introH - PLATE_TOP) + 14 }
+-	);
+ 	const hasNotable = $derived((sig?.byTier.tier1.length ?? 0) > 0);
+ 
+ 	// --- Band 1: evidence & significance ---
+@@ -63,17 +69,22 @@
  
  	const figures = $derived<Array<{ value: string; label: string; view?: ActiveView }>>(
  		[
@@ -2849,7 +2865,17 @@ index cd58b00..16ce66c 100644
  	const tierNodes = $derived<Record<Tier, NonNullable<typeof sig>['byTier']['tier1']>>({
  		1: sig?.byTier.tier1 ?? [],
  		2: sig?.byTier.tier2 ?? [],
-@@ -135,11 +153,11 @@
+@@ -127,19 +138,19 @@
+ 	<!-- Above the fold: the whole archive on one time axis, with the masthead in its open corner. -->
+ 	<div class={['fold', !lifelinesDrawn && 'bare']} style:--rows={lifelineRows}>
+ 		<section class="hero">
+-			<div class="plate"><Lifelines {reserve} bind:rows={lifelineRows} /></div>
+-			<div class="intro" bind:clientWidth={introW} bind:clientHeight={introH}>
++			<div class="plate"><Lifelines bind:rows={lifelineRows} /></div>
++			<div class="intro">
+ 				<h1 class="stage-in" style:--stage="0">{ov.title}</h1>
+ 				<p class="lede serif stage-in" style:--stage="1">
+ 					{lede[0]}{#if lede[1]} <span class="lede-2">{lede[1]}</span>{/if}
  				</p>
  				<div class="cta stage-in" style:--stage="2">
  					<button type="button" class="btn btn--primary btn--lg" onclick={() => ui.go('tree')}>
@@ -2863,7 +2889,7 @@ index cd58b00..16ce66c 100644
  						</button>
  					{/if}
  				</div>
-@@ -148,9 +166,9 @@
+@@ -148,9 +159,9 @@
  
  		{#if lifelinesDrawn}
  			<p class="key" aria-hidden="true">
@@ -2876,7 +2902,7 @@ index cd58b00..16ce66c 100644
  			</p>
  		{/if}
  	</div>
-@@ -160,12 +178,12 @@
+@@ -160,12 +171,12 @@
  		<section class="band">
  			<div class="col">
  				<header class="head">
@@ -2892,7 +2918,7 @@ index cd58b00..16ce66c 100644
  						{/if}
  					</p>
  				</header>
-@@ -178,7 +196,9 @@
+@@ -178,7 +189,9 @@
  								data-grade={row.grade}
  								style:flex-grow={row.count}
  								title="{GRADE_LABEL[row.grade]} · {fmtInt(row.count)}"
@@ -2903,7 +2929,7 @@ index cd58b00..16ce66c 100644
  								onclick={() => filterByGrade(row.grade)}
  							></button>
  						{/each}
-@@ -220,9 +240,9 @@
+@@ -220,9 +233,9 @@
  			{#if hasSignificance}
  				<div class="col">
  					<header class="head">
@@ -2915,7 +2941,7 @@ index cd58b00..16ce66c 100644
  							{#each TIERS as t (t)}
  								{#if tierNodes[t].length > 0}
  									<button
-@@ -234,7 +254,7 @@
+@@ -234,7 +247,7 @@
  										aria-controls="tier-panel"
  										tabindex={tier === t ? 0 : -1}
  										title="{TIER_META[t].plural}: {TIER_META[t].note}"
@@ -2924,7 +2950,7 @@ index cd58b00..16ce66c 100644
  										onclick={() => (pickedTier = t)}
  									>
  										<TierMark tier={t} size={9} />
-@@ -256,7 +276,7 @@
+@@ -256,7 +269,7 @@
  											{#if portrait && tier === 1}<Portrait item={portrait} size={44} />{/if}
  											<span class="person-body">
  												<span class="person-name serif">{cleanName(node.person.displayName)}</span>
@@ -2933,7 +2959,7 @@ index cd58b00..16ce66c 100644
  											</span>
  											<span class="person-meta">
  												<span class="num">{genLabel(node.person.generation)} · {lifespan(node.person)}</span>
-@@ -268,7 +288,7 @@
+@@ -268,7 +281,7 @@
  							</ol>
  							{#if tierNodes[tier].length > shown.length}
  								<button type="button" class="more" onclick={() => ledgerForTier(tier)}>
@@ -2942,7 +2968,7 @@ index cd58b00..16ce66c 100644
  									<Icon name="arrow-right" size={13} />
  								</button>
  							{/if}
-@@ -284,9 +304,9 @@
+@@ -284,9 +297,9 @@
  				{#if journeys.length > 0}
  					<div class="col">
  						<header class="head">
@@ -2954,7 +2980,7 @@ index cd58b00..16ce66c 100644
  							</button>
  						</header>
  						<ol class="rows">
-@@ -299,13 +319,13 @@
+@@ -299,13 +312,13 @@
  											<span class="truncate">{shortPlace(c.toLabel, 2)}</span>
  										</span>
  										<span class="num corridor-meta">
@@ -2970,7 +2996,7 @@ index cd58b00..16ce66c 100644
  										</span>
  									</button>
  								</li>
-@@ -317,9 +337,9 @@
+@@ -317,9 +330,9 @@
  				{#if mysteries.length > 0}
  					<div class="col">
  						<header class="head">
@@ -2982,7 +3008,7 @@ index cd58b00..16ce66c 100644
  							</button>
  						</header>
  						<ul class="rows">
-@@ -337,7 +357,7 @@
+@@ -337,7 +350,7 @@
  										class="btn btn--sm clue"
  										onclick={() => ui.openIntake('submit-document', { personId: m.personId, mysteryId: m.id })}
  									>
@@ -2991,7 +3017,7 @@ index cd58b00..16ce66c 100644
  									</button>
  								</li>
  							{/each}
-@@ -349,14 +369,14 @@
+@@ -349,14 +362,14 @@
  
  		<footer class="foot">
  			<p>
@@ -3009,19 +3035,252 @@ index cd58b00..16ce66c 100644
  				</p>
  			{/if}
  		</footer>
-@@ -413,6 +433,12 @@
- 	.intro > * {
- 		pointer-events: auto;
+@@ -378,40 +391,36 @@
+ 		flex-direction: column;
+ 		max-width: 1680px;
+ 		margin: 0 auto;
+-		height: calc(100dvh - var(--header-h) - var(--tabbar-h));
+-		height: 100cqh;
+-		min-height: 540px;
+-		/* A handful of lives does not need a whole screen: the plate stops at an
+-		   open rhythm (22px a life, beside the masthead) and the page moves up. */
+-		max-height: clamp(540px, calc(var(--rows) * 22px + 400px), 900px);
+ 		padding: 0 var(--gutter);
  	}
-+	/* WHY: the lifeline plate behind the masthead is not mirrored — its open corner
-+	   is on the left in both directions — so in Hebrew the masthead stays there too,
-+	   instead of landing on top of the densest lines. */
-+	:global([dir='rtl']) .intro {
-+		margin-right: auto;
-+	}
+ 	.fold.bare {
+ 		height: auto;
+ 		min-height: 0;
+ 	}
++	/* The masthead has its own space and the lifelines start below it, so no line can
++	   run through the words however many people there are or how narrow the window is. */
+ 	.hero {
+-		position: relative;
+-		flex: 1;
+-		min-height: 0;
++		display: flex;
++		flex-direction: column;
++		gap: 24px;
+ 	}
+ 	.plate {
+-		position: absolute;
+-		inset: 28px 0 0;
++		position: relative;
++		order: 2;
++		height: clamp(260px, calc(var(--rows) * 6px), 560px);
+ 	}
+ 	.bare .plate {
+ 		display: none;
+ 	}
+ 	.intro {
+-		position: relative;
+-		width: fit-content;
+-		max-width: min(600px, 44cqw);
+-		padding-top: clamp(28px, 7cqh, 72px);
+-		/* The plate underneath stays hoverable right up to the words. */
+-		pointer-events: none;
++		display: grid;
++		grid-template-columns: minmax(0, 1fr) auto;
++		align-items: end;
++		column-gap: 40px;
++		padding-top: clamp(28px, 6cqh, 56px);
+ 	}
+-	.intro > * {
+-		pointer-events: auto;
++	h1 {
++		grid-column: 1 / -1;
+ 	}
  	.bare .intro {
  		max-width: 760px;
- 		padding-bottom: 48px;
+@@ -420,14 +429,14 @@
+ 	h1 {
+ 		font-family: var(--font-serif);
+ 		font-optical-sizing: auto;
+-		font-size: clamp(40px, 5.1cqw, 78px);
++		font-size: clamp(38px, 4.6cqw, 68px);
+ 		font-weight: 300;
+ 		line-height: 0.98;
+ 		letter-spacing: -0.035em;
+ 		text-wrap: balance;
+ 	}
+ 	.lede {
+-		margin-top: 22px;
++		margin-top: 16px;
+ 		font-size: clamp(17px, 1.4cqw, 19.5px);
+ 		line-height: 1.46;
+ 		color: var(--ink);
+@@ -442,7 +451,7 @@
+ 		display: flex;
+ 		flex-wrap: wrap;
+ 		gap: 10px;
+-		margin-top: 26px;
++		margin-top: 16px;
+ 	}
+ 
+ 	.key {
+@@ -472,7 +481,7 @@
+ 	.weights i {
+ 		width: 11px;
+ 		height: 1.5px;
+-		margin-right: -5px;
++		margin-inline-end: -5px;
+ 		background: var(--ink);
+ 	}
+ 	.weights i:nth-child(1) {
+@@ -482,7 +491,7 @@
+ 		opacity: 0.5;
+ 	}
+ 	.weights i:nth-child(3) {
+-		margin-right: 0;
++		margin-inline-end: 0;
+ 		opacity: 0.95;
+ 	}
+ 
+@@ -598,7 +607,7 @@
+ 		width: 100%;
+ 		min-height: 33px;
+ 		border-bottom: 1px solid var(--line);
+-		text-align: left;
++		text-align: start;
+ 		transition: color 150ms ease-out;
+ 	}
+ 	.swatch {
+@@ -620,7 +629,7 @@
+ 	.grade-pct {
+ 		font-size: 10.5px;
+ 		color: var(--ink-3);
+-		text-align: right;
++		text-align: end;
+ 	}
+ 
+ 	.figures {
+@@ -632,20 +641,20 @@
+ 	.figures li {
+ 		flex: 1 0 auto;
+ 		min-width: 0;
+-		padding-right: 18px;
++		padding-inline-end: 18px;
+ 	}
+ 	.figures li + li {
+-		padding-left: 18px;
+-		border-left: 1px solid var(--line);
++		padding-inline-start: 18px;
++		border-inline-start: 1px solid var(--line);
+ 	}
+ 	.figures li:last-child {
+-		padding-right: 0;
++		padding-inline-end: 0;
+ 	}
+ 	.figure {
+ 		display: flex;
+ 		flex-direction: column;
+ 		gap: 3px;
+-		text-align: left;
++		text-align: start;
+ 	}
+ 	.figure-n {
+ 		font-family: var(--font-serif);
+@@ -722,7 +731,7 @@
+ 		min-height: 56px;
+ 		padding: 9px 0;
+ 		border-bottom: 1px solid var(--line);
+-		text-align: left;
++		text-align: start;
+ 	}
+ 	.person:has(:global(.portrait)) {
+ 		grid-template-columns: 44px minmax(0, 1fr) auto;
+@@ -782,7 +791,7 @@
+ 		width: 100%;
+ 		padding: 13px 0 14px;
+ 		border-bottom: 1px solid var(--line);
+-		text-align: left;
++		text-align: start;
+ 	}
+ 	.route {
+ 		display: flex;
+@@ -811,7 +820,7 @@
+ 		font-size: 11px;
+ 		line-height: 1;
+ 		color: var(--ink-2);
+-		text-align: right;
++		text-align: end;
+ 	}
+ 	.route :global(svg) {
+ 		flex: none;
+@@ -848,7 +857,7 @@
+ 		gap: 3px 14px;
+ 		min-width: 0;
+ 		padding: 12px 0 11px;
+-		text-align: left;
++		text-align: start;
+ 	}
+ 	.mystery-name {
+ 		font-size: 18px;
+@@ -936,22 +945,19 @@
+ 
+ 	@media (max-width: 899px) {
+ 		.fold {
+-			min-height: 0;
+-			max-height: none;
+-			height: auto;
+ 			min-height: min(100cqh, calc(var(--rows) * 22px + 460px));
++			display: flex;
+ 			padding: 0;
+ 		}
+ 		.fold.bare {
+ 			min-height: 0;
+ 		}
+ 		.hero {
+-			display: flex;
+-			flex-direction: column;
++			flex: 1;
++			gap: 0;
+ 		}
+ 		.intro {
+-			width: auto;
+-			max-width: none;
++			display: block;
+ 			padding: 28px 18px 0;
+ 		}
+ 		h1 {
+@@ -970,10 +976,8 @@
+ 			padding: 0 12px;
+ 		}
+ 		.plate {
+-			position: relative;
+-			inset: auto;
++			height: auto;
+ 			flex: 1;
+-			order: 2;
+ 			min-height: 250px;
+ 			margin-top: 14px;
+ 		}
+@@ -1016,12 +1020,13 @@
+ 		}
+ 		.figures li,
+ 		.figures li + li {
+-			padding: 0 12px 0 0;
+-			border-left: 0;
++			padding: 0;
++			padding-inline-end: 12px;
++			border-inline-start: 0;
+ 		}
+ 		.figures li:not(:nth-child(3n + 1)) {
+-			padding-left: 14px;
+-			border-left: 1px solid var(--line);
++			padding-inline-start: 14px;
++			border-inline-start: 1px solid var(--line);
+ 		}
+ 		button.figure {
+ 			width: 100%;
+@@ -1088,7 +1093,7 @@
+ 		}
+ 		.foot .link {
+ 			display: inline;
+-			text-align: left;
++			text-align: start;
+ 		}
+ 	}
+ </style>
 diff --git a/apps/web/src/lib/components/views/StoriesView.svelte b/apps/web/src/lib/components/views/StoriesView.svelte
 index 5f1a73d..052591a 100644
 --- a/apps/web/src/lib/components/views/StoriesView.svelte
@@ -3378,7 +3637,7 @@ index e0c22d7..f73a9e1 100644
  				{/if}
  			</div>
 diff --git a/apps/web/src/lib/components/views/TreeView.svelte b/apps/web/src/lib/components/views/TreeView.svelte
-index 5eb9db6..a4f8c34 100644
+index 5eb9db6..8ceb433 100644
 --- a/apps/web/src/lib/components/views/TreeView.svelte
 +++ b/apps/web/src/lib/components/views/TreeView.svelte
 @@ -2,6 +2,7 @@
@@ -3397,7 +3656,7 @@ index 5eb9db6..a4f8c34 100644
  	import {
  		GRADE_LABEL,
  		GRADE_NOTE,
-@@ -36,11 +38,11 @@
+@@ -36,11 +38,12 @@
  	import { fadeIn, fadeOut, popIn, popOut, sheetIn, sheetOut } from '$lib/ui/motion';
  
  	const MODES: Array<{ id: TreePerspective; label: string; short: string; icon: IconName }> = [
@@ -3406,6 +3665,7 @@ index 5eb9db6..a4f8c34 100644
 -		{ id: 'descendant', label: 'Descendant', short: 'Descend.', icon: 'users' },
 -		{ id: 'fan', label: 'Fan chart', short: 'Fan', icon: 'fan' },
 -		{ id: 'path', label: 'Relationship path', short: 'Path', icon: 'route' }
++		{ id: 'family', label: t('Whole family'), short: t('Whole family'), icon: 'users' },
 +		{ id: 'hourglass', label: t('Hourglass'), short: t('Hourglass'), icon: 'hourglass' },
 +		{ id: 'pedigree', label: t('Pedigree'), short: t('Pedigree'), icon: 'tree' },
 +		{ id: 'descendant', label: t('Descendant'), short: t('Descend.'), icon: 'users' },
@@ -3414,7 +3674,28 @@ index 5eb9db6..a4f8c34 100644
  	];
  
  	type Cam = { x: number; y: number; k: number };
-@@ -115,6 +117,7 @@
+@@ -58,7 +61,7 @@
+ 	let stageH = $state(0);
+ 	let cam = $state.raw<Cam>({ x: 0, y: 0, k: 1 });
+ 	let dragging = $state(false);
+-	let notablesOpen = $state(!ui.isMobile);
++	let notablesOpen = $state(!ui.isMobile && archiveStore.treeMode !== 'family');
+ 	let picker = $state<null | 'root' | 'target'>(null);
+ 
+ 	const STORE_DEPTH = 8;
+@@ -66,8 +69,9 @@
+ 	let autoDepth = $state(4);
+ 	let autoResolved = $state(false);
+ 
+-	const rectMode = $derived(archiveStore.treeMode !== 'fan' && archiveStore.treeMode !== 'path');
+-	const effectiveDepth = $derived(depth === 'auto' ? (rectMode ? autoDepth : STORE_DEPTH) : depth);
++	const rectMode = $derived(archiveStore.treeMode !== 'fan' && archiveStore.treeMode !== 'path' && archiveStore.treeMode !== 'family');
++	const isFamily = $derived(archiveStore.treeMode === 'family');
++	const effectiveDepth = $derived(isFamily ? STORE_DEPTH : depth === 'auto' ? (rectMode ? autoDepth : STORE_DEPTH) : depth);
+ 
+ 	function layoutAt(generations: number): TreeLayoutResult {
+ 		return computeTreeLayout(bundle, {
+@@ -115,6 +119,7 @@
  		beyond: number;
  	}
  
@@ -3422,7 +3703,7 @@ index 5eb9db6..a4f8c34 100644
  	const STEP_WORD = { parent: 'parent', child: 'child', spouse: 'spouse' } as const;
  
  	// How many recorded ancestors sit beyond the edge of the current window.
-@@ -174,7 +177,7 @@
+@@ -174,7 +179,7 @@
  				id: node.occurrenceId,
  				name: personDisplayName(person),
  				sub: person.isRedactedPlaceholder
@@ -3431,25 +3712,25 @@ index 5eb9db6..a4f8c34 100644
  					: place
  						? `${lifespan(person)} · ${place}`
  						: lifespan(person),
-@@ -206,7 +209,7 @@
+@@ -206,7 +211,7 @@
  			const ex = r.x;
  			const ey = r.y + r.height / 2;
  			if (Math.abs(ey - sy) < 0.5) return `M${sx} ${sy}H${ex}`;
 -			const mx = (sx + ex) / 2;
-+			const mx = edge.inLaw ? sx + (ex - sx) / 4 : (sx + ex) / 2;
++			const mx = sx + (ex - sx) * (edge.lane ?? (edge.inLaw ? 0.25 : 0.5));
  			const rad = Math.min(10, Math.abs(ey - sy) / 2, Math.abs(mx - sx));
  			const dir = ey > sy ? 1 : -1;
  			return `M${sx} ${sy}H${mx - rad}Q${mx} ${sy} ${mx} ${sy + dir * rad}V${ey - dir * rad}Q${mx} ${ey} ${mx + rad} ${ey}H${ex}`;
-@@ -217,7 +220,7 @@
+@@ -217,7 +222,7 @@
  		const ex = bn.x + bn.width / 2;
  		const ey = bn.y;
  		if (Math.abs(ex - sx) < 0.5) return `M${sx} ${sy}V${ey}`;
 -		const my = (sy + ey) / 2;
-+		const my = edge.inLaw ? ey - (ey - sy) / 4 : (sy + ey) / 2;
++		const my = ey - (ey - sy) * (edge.lane ?? (edge.inLaw ? 0.25 : 0.5));
  		const rad = Math.min(10, Math.abs(ex - sx) / 2, Math.abs(my - sy));
  		const dir = ex > sx ? 1 : -1;
  		return `M${sx} ${sy}V${my - rad}Q${sx} ${my} ${sx + dir * rad} ${my}H${ex - dir * rad}Q${ex} ${my} ${ex} ${my + rad}V${ey}`;
-@@ -225,7 +228,7 @@
+@@ -225,7 +230,7 @@
  
  	const edges = $derived.by(() => {
  		if (isFan) return [];
@@ -3458,7 +3739,7 @@ index 5eb9db6..a4f8c34 100644
  		for (const edge of layout.edges) {
  			const a = nodeByOcc.get(edge.fromOccurrenceId);
  			const b = nodeByOcc.get(edge.toOccurrenceId);
-@@ -234,7 +237,11 @@
+@@ -234,12 +239,46 @@
  				id: edge.id,
  				d: elbow(a, b, edge),
  				epistemic: edge.epistemic,
@@ -3471,7 +3752,42 @@ index 5eb9db6..a4f8c34 100644
  			});
  		}
  		return out;
-@@ -374,7 +381,7 @@
+ 	});
+ 
++	// Says in words who is whose brother or sister: the shared line to the parents is easy to miss.
++	const siblingLabels = $derived.by(() => {
++		if (isFan || isPath) return [];
++		const groups = new Map<string, TreeDisplayNode[]>();
++		for (const node of layout.nodes) {
++			const parents = [...new Set(node.parentOccurrenceIds)].filter((id) => nodeByOcc.has(id)).sort();
++			if (parents.length === 0 || node.isRepeatOccurrence) continue;
++			const key = parents.join('|');
++			groups.set(key, [...(groups.get(key) ?? []), node]);
++		}
++		const across = (n: TreeDisplayNode) => (vertical ? n.x : n.y);
++		return [...groups.values()].flatMap((group) => {
++			const row = group.sort((a, b) => across(a) - across(b));
++			return row.slice(1).map((node, i) => {
++				const other = row[i]!.person;
++				const sex = node.person.sex;
++				const word = he()
++					? sex === 'M' ? 'אח של' : sex === 'F' ? 'אחות של' : 'אח או אחות של'
++					: sex === 'M' ? 'Brother of' : sex === 'F' ? 'Sister of' : 'Sibling of';
++				const name = other.isRedactedPlaceholder ? '' : personDisplayName(other).split(' ')[0]!;
++				return {
++					id: node.occurrenceId,
++					text: name ? `${word} ${name}` : he() ? 'אחים' : 'Siblings',
++					x: node.x + node.width / 2,
++					y: node.y - 3
++				};
++			});
++		});
++	});
++
+ 	// The thread from the selected person back to the focal root.
+ 	const lineage = $derived.by(() => {
+ 		const nodes = new Set<string>();
+@@ -374,7 +413,7 @@
  		return Array.from({ length: max }, (_, i) => ({
  			gen: i + 1,
  			r: root + (i + 1) * ringWidth,
@@ -3480,7 +3796,7 @@ index 5eb9db6..a4f8c34 100644
  		}));
  	});
  
-@@ -437,13 +444,17 @@
+@@ -437,13 +476,17 @@
  		while (completeness.get(full + 1)?.filled === 2 ** (full + 1)) full += 1;
  		const gap = completeness.get(full + 1);
  		const base = rootPerson?.generation;
@@ -3503,7 +3819,7 @@ index 5eb9db6..a4f8c34 100644
  		};
  	});
  
-@@ -475,8 +486,8 @@
+@@ -475,8 +518,8 @@
  				return {
  					rel,
  					pos: level.pos,
@@ -3514,7 +3830,7 @@ index 5eb9db6..a4f8c34 100644
  					frac: slots
  						? {
  								text: `${fmtInt(slots.filled)}/${fmtSlots(slots.slots)}`,
-@@ -1041,7 +1052,7 @@
+@@ -1041,7 +1084,7 @@
  <div class="tree-view view-in">
  	<!-- Toolbar -->
  	<div class="toolbar">
@@ -3523,7 +3839,7 @@ index 5eb9db6..a4f8c34 100644
  			{#each MODES as m (m.id)}
  				<button type="button" aria-pressed={mode === m.id} onclick={() => setMode(m.id)} title={m.label}>
  					<Icon name={m.icon} size={14} />
-@@ -1052,7 +1063,7 @@
+@@ -1052,7 +1095,7 @@
  		</div>
  
  		<div class="perspective">
@@ -3532,7 +3848,7 @@ index 5eb9db6..a4f8c34 100644
  			<div class="pop-anchor">
  				<button
  					type="button"
-@@ -1062,16 +1073,16 @@
+@@ -1062,16 +1105,16 @@
  					onclick={() => (picker = picker === 'root' ? null : 'root')}
  				>
  					<Icon name="target" size={14} />
@@ -3553,7 +3869,7 @@ index 5eb9db6..a4f8c34 100644
  							excludeId={isPath ? null : rootId}
  							onpick={viewAs}
  						/>
-@@ -1079,7 +1090,7 @@
+@@ -1079,7 +1122,7 @@
  				{/if}
  			</div>
  			{#if rootId !== bundle.probandId}
@@ -3562,7 +3878,7 @@ index 5eb9db6..a4f8c34 100644
  					<Icon name="home" size={15} />
  				</button>
  			{/if}
-@@ -1090,24 +1101,30 @@
+@@ -1090,24 +1133,30 @@
  				type="button"
  				class="icon-btn icon-btn--line"
  				disabled={isFan}
@@ -3580,7 +3896,8 @@ index 5eb9db6..a4f8c34 100644
  				<select
  					class="select depth-select"
  					value={String(depth)}
- 					disabled={isPath}
+-					disabled={isPath}
++					disabled={isPath || isFamily}
  					onchange={(e) => (depth = e.currentTarget.value === 'auto' ? 'auto' : Number(e.currentTarget.value))}
  				>
 -					<option value="auto">Auto · {effectiveDepth} generations</option>
@@ -3598,7 +3915,7 @@ index 5eb9db6..a4f8c34 100644
  						</option>
  					{/each}
  				</select>
-@@ -1119,24 +1136,24 @@
+@@ -1119,24 +1168,24 @@
  				onclick={() => (notablesOpen = !notablesOpen)}
  			>
  				<TierMark tier={1} size={10} />
@@ -3629,7 +3946,7 @@ index 5eb9db6..a4f8c34 100644
  		</div>
  	</div>
  
-@@ -1148,7 +1165,7 @@
+@@ -1148,7 +1197,7 @@
  		bind:clientWidth={stageW}
  		bind:clientHeight={stageH}
  		role="application"
@@ -3638,7 +3955,7 @@ index 5eb9db6..a4f8c34 100644
  		tabindex="0"
  		onpointerdown={onPointerDown}
  		onpointermove={onPointerMove}
-@@ -1159,33 +1176,40 @@
+@@ -1159,33 +1208,40 @@
  		{#if isPath}
  			<div class="ladder scroll-y" data-no-pan style:padding-left="{leftInset}px">
  				{#if weakest}
@@ -3689,7 +4006,7 @@ index 5eb9db6..a4f8c34 100644
  							</p>
  							<div class="weak-foot">
  								<span class="weak-meter">
-@@ -1195,7 +1219,7 @@
+@@ -1195,7 +1251,7 @@
  								<span class="weak-actions">
  									<button type="button" class="btn btn--sm" onclick={inspectWeakest}>
  										<Icon name="target" size={13} />
@@ -3698,7 +4015,7 @@ index 5eb9db6..a4f8c34 100644
  									</button>
  									<button
  										type="button"
-@@ -1203,7 +1227,7 @@
+@@ -1203,7 +1259,7 @@
  										onclick={() => ui.openIntake('submit-document', { personId: weakest.subject.id })}
  									>
  										<Icon name="upload" size={13} />
@@ -3707,7 +4024,7 @@ index 5eb9db6..a4f8c34 100644
  									</button>
  								</span>
  							</div>
-@@ -1221,13 +1245,17 @@
+@@ -1221,13 +1277,17 @@
  									data-weakest={weak ? '' : undefined}
  								>
  									<Icon name={v.step === 'child' ? 'arrow-down' : v.step === 'spouse' ? 'swap' : 'arrow-up'} size={12} />
@@ -3728,7 +4045,7 @@ index 5eb9db6..a4f8c34 100644
  								</div>
  							{/if}
  							<div class="rung-row">
-@@ -1271,8 +1299,8 @@
+@@ -1271,8 +1331,8 @@
  							role="button"
  							tabindex="-1"
  							aria-label={v.node.person.isRedactedPlaceholder
@@ -3739,7 +4056,7 @@ index 5eb9db6..a4f8c34 100644
  							class={[
  								'slice',
  								v.node.side === 'root' && 'root',
-@@ -1287,8 +1315,8 @@
+@@ -1287,8 +1347,8 @@
  							onclick={() => onNodeClick(v)}
  						>
  							<title>{v.node.person.isRedactedPlaceholder
@@ -3750,7 +4067,7 @@ index 5eb9db6..a4f8c34 100644
  						</path>
  						{#if v.tier === 2 && v.node.side !== 'root'}
  							<path class="marquee-arc" d={outerArc(v.node)} />
-@@ -1327,6 +1355,9 @@
+@@ -1327,7 +1387,15 @@
  							data-e={edge.epistemic}
  							d={edge.d}
  						/>
@@ -3758,9 +4075,21 @@ index 5eb9db6..a4f8c34 100644
 +							<text class="married" x={edge.married.x + (vertical ? 0 : 7)} y={edge.married.y} text-anchor={vertical ? 'middle' : 'start'} direction="ltr" dominant-baseline="central">{vertical ? '⚭' : he() ? '⚭ נשואים' : '⚭ Married'}</text>
 +						{/if}
  					{/each}
++					{#if zoomTier !== 'galaxy'}
++						{#each siblingLabels as label (label.id)}
++							<text class="sibling" x={label.x} y={label.y} style:font-size="{Math.min(11 / cam.k, 19)}px" text-anchor="middle">{label.text}</text>
++						{/each}
++					{/if}
  				{/if}
  			</g>
-@@ -1341,9 +1372,11 @@
+ 		</svg>
+@@ -1336,14 +1404,17 @@
+ 			<div
+ 				class="world"
+ 				data-zoom={zoomTier}
++				data-family={isFamily ? '' : undefined}
+ 				data-vertical={vertical ? '' : undefined}
+ 				style:transform="translate({cam.x}px, {cam.y}px) scale({cam.k})"
  				style:--k={cam.k}
  			>
  				{#each vnodes as v (v.id)}
@@ -3772,7 +4101,7 @@ index 5eb9db6..a4f8c34 100644
  							v.node.side === 'root' && 'root',
  							archiveStore.selectedPersonId === v.node.personId && 'selected',
  							lineage.nodes.has(v.id) && 'lineage',
-@@ -1360,13 +1393,24 @@
+@@ -1360,13 +1431,24 @@
  						role="button"
  						tabindex="0"
  						aria-label={v.node.person.isRedactedPlaceholder
@@ -3799,7 +4128,7 @@ index 5eb9db6..a4f8c34 100644
  						{#if v.step}<span class="n-step kicker">{v.step}</span>{/if}
  						<span class="n-top">
  							{#if v.tier}<span class="n-mark"><TierMark tier={v.tier} size={10} /></span>{/if}
-@@ -1376,23 +1420,23 @@
+@@ -1376,23 +1458,23 @@
  						<span class="n-sub num">{v.sub}</span>
  						<span class="n-foot">
  							{#if v.node.person.isRedactedPlaceholder}
@@ -3830,7 +4159,7 @@ index 5eb9db6..a4f8c34 100644
  								{/if}
  							{/if}
  						</span>
-@@ -1404,7 +1448,9 @@
+@@ -1404,7 +1486,9 @@
  								type="button"
  								class="n-beyond num"
  								data-no-pan
@@ -3841,7 +4170,7 @@ index 5eb9db6..a4f8c34 100644
  								onclick={(e) => {
  									e.stopPropagation();
  									viewAs(v.node.personId);
-@@ -1418,8 +1464,8 @@
+@@ -1418,8 +1502,8 @@
  								type="button"
  								class="n-reroot"
  								data-no-pan
@@ -3852,7 +4181,7 @@ index 5eb9db6..a4f8c34 100644
  								onclick={(e) => {
  									e.stopPropagation();
  									viewAs(v.node.personId);
-@@ -1460,30 +1506,30 @@
+@@ -1460,30 +1544,30 @@
  		<!-- Relationship path banner -->
  		{#if isPath && layout.relationshipPath}
  			<div class="path-banner float" data-no-pan>
@@ -3892,7 +4221,7 @@ index 5eb9db6..a4f8c34 100644
  									excludeId={rootId}
  									onpick={(id) => {
  										picker = null;
-@@ -1499,13 +1545,18 @@
+@@ -1499,13 +1583,18 @@
  
  		{#if descendantEmpty || pathMissing}
  			<div class="empty-card float" data-no-pan>
@@ -3915,7 +4244,7 @@ index 5eb9db6..a4f8c34 100644
  					{/if}
  				</p>
  				{#if descendantEmpty}
-@@ -1523,7 +1574,7 @@
+@@ -1523,7 +1612,7 @@
  
  		<!-- Notables rail: the significance hierarchy as a jump list -->
  		{#if notablesOpen && !ui.isMobile}
@@ -3924,7 +4253,7 @@ index 5eb9db6..a4f8c34 100644
  				{@render notablesBody()}
  			</aside>
  		{/if}
-@@ -1532,12 +1583,12 @@
+@@ -1532,12 +1621,12 @@
  		{#if !isPath}
  		<div class="controls" data-no-pan>
  			<div class="zoom float">
@@ -3941,7 +4270,7 @@ index 5eb9db6..a4f8c34 100644
  			</div>
  			{#if layout.nodes.length > 3 && clipped}
  				<!-- svelte-ignore a11y_no_static_element_interactions -->
-@@ -1583,14 +1634,14 @@
+@@ -1583,14 +1672,14 @@
  		<!-- Legend -->
  		<div class="legend float" data-no-pan>
  			<span class="legend-group">
@@ -3959,7 +4288,7 @@ index 5eb9db6..a4f8c34 100644
  				<span class="legend-tiers">
  					<TierMark tier={1} size={10} label="numeral" />
  					<TierMark tier={2} size={10} label="numeral" />
-@@ -1604,11 +1655,11 @@
+@@ -1604,11 +1693,11 @@
  
  {#snippet notablesBody()}
  	<div class="rail-head">
@@ -3974,7 +4303,7 @@ index 5eb9db6..a4f8c34 100644
  		<ul>
  			{#each tier1 as n (n.person.id)}
  				{@render notableRow(n.person, 1, n.confidence)}
-@@ -1617,7 +1668,7 @@
+@@ -1617,7 +1706,7 @@
  	{/if}
  	{#if tier2.list.length > 0}
  		<p class="kicker rail-tier">
@@ -3983,7 +4312,7 @@ index 5eb9db6..a4f8c34 100644
  			<span class="num">{tier2.here}/{tier2.total}</span>
  		</p>
  		<ul>
-@@ -1627,7 +1678,7 @@
+@@ -1627,7 +1716,7 @@
  		</ul>
  	{/if}
  	{#if tier1.length === 0 && tier2.list.length === 0}
@@ -3992,7 +4321,7 @@ index 5eb9db6..a4f8c34 100644
  	{/if}
  {/snippet}
  
-@@ -1636,7 +1687,7 @@
+@@ -1636,7 +1725,7 @@
  		<button
  			type="button"
  			class="rail-main"
@@ -4001,7 +4330,7 @@ index 5eb9db6..a4f8c34 100644
  			onclick={() => {
  				if (ui.isMobile) notablesOpen = false;
  				jumpTo(person.id);
-@@ -1649,13 +1700,13 @@
+@@ -1649,13 +1738,13 @@
  			</span>
  		</button>
  		{#if inView.has(person.id)}
@@ -4018,7 +4347,7 @@ index 5eb9db6..a4f8c34 100644
  				onclick={() => {
  					if (ui.isMobile) notablesOpen = false;
  					archiveStore.setPathTarget(person.id);
-@@ -1667,8 +1718,8 @@
+@@ -1667,8 +1756,8 @@
  		<button
  			type="button"
  			class="icon-btn rail-act"
@@ -4029,7 +4358,7 @@ index 5eb9db6..a4f8c34 100644
  			onclick={() => {
  				if (ui.isMobile) notablesOpen = false;
  				viewAs(person.id);
-@@ -1682,7 +1733,7 @@
+@@ -1682,7 +1771,7 @@
  {#if notablesOpen && ui.isMobile}
  	<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
  	<div class="sheet-scrim" onclick={() => (notablesOpen = false)} in:fadeIn out:fadeOut></div>
@@ -4038,7 +4367,7 @@ index 5eb9db6..a4f8c34 100644
  		<div class="sheet-grabber" aria-hidden="true"></div>
  		{@render notablesBody()}
  	</div>
-@@ -1832,7 +1883,12 @@
+@@ -1832,7 +1921,19 @@
  		stroke-dasharray: 1.5 3;
  	}
  	.edge.spouse {
@@ -4049,10 +4378,17 @@ index 5eb9db6..a4f8c34 100644
 +	.married {
 +		font-size: 11px;
 +		fill: var(--accent);
++	}
++	.sibling {
++		fill: var(--ink-2);
++		stroke: var(--paper);
++		stroke-width: 4px;
++		stroke-linejoin: round;
++		paint-order: stroke;
  	}
  	.edge.lineage {
  		stroke: var(--accent);
-@@ -1856,6 +1912,31 @@
+@@ -1856,6 +1957,31 @@
  			background-color 120ms ease-out,
  			border-color 120ms ease-out;
  	}
@@ -4084,20 +4420,437 @@ index 5eb9db6..a4f8c34 100644
  	/* Confidence → the weight and continuity of the card's own outline. */
  	.node[data-bars='5'] {
  		border-color: var(--ink);
+@@ -2097,6 +2223,23 @@
+ 		color: var(--on-accent);
+ 	}
+ 
++	/* Whole family: shorter cards, so that everyone fits. */
++	.world[data-family] .node {
++		padding-block: 5px;
++	}
++	.world[data-family] .n-foot {
++		display: none;
++	}
++	.world[data-family] .n-portrait {
++		width: 40px;
++	}
++	.world[data-family][data-zoom='detail'] .node.has-portrait {
++		padding-left: 48px;
++	}
++	.world[data-family] .node[data-tier='1'] .n-name {
++		font-size: 14px;
++	}
++
+ 	/* Semantic zoom · compact: one line of name, screen-constant type. */
+ 	.world[data-zoom='compact'] .node {
+ 		justify-content: center;
 diff --git a/apps/web/src/lib/engine/tree-layout.ts b/apps/web/src/lib/engine/tree-layout.ts
-index c21407d..7bf2a4b 100644
+index c21407d..bb09da3 100644
 --- a/apps/web/src/lib/engine/tree-layout.ts
 +++ b/apps/web/src/lib/engine/tree-layout.ts
-@@ -58,6 +58,8 @@ export interface TreeDisplayEdge {
+@@ -6,7 +6,7 @@ import type {
+ 	RelationshipKind
+ } from '@found/core/schema';
+ 
+-export type TreePerspective = 'pedigree' | 'descendant' | 'hourglass' | 'fan' | 'path';
++export type TreePerspective = 'family' | 'pedigree' | 'descendant' | 'hourglass' | 'fan' | 'path';
+ export type TreeOrientation = 'horizontal' | 'vertical';
+ export type SemanticZoomTier = 'detail' | 'compact' | 'galaxy';
+ 
+@@ -58,6 +58,10 @@ export interface TreeDisplayEdge {
  	kind: RelationshipKind;
  	epistemic: EpistemicGrade;
  	isRepeatLink?: boolean;
 +	/** Links the focal person's spouse to their own family; drawn on its own trunk */
 +	inLaw?: boolean;
++	/** Where the line turns between two levels, 0 (child) to 1 (parent) */
++	lane?: number;
  }
  
  export interface TreeBounds {
-@@ -1407,6 +1409,144 @@ export function computeTreeLayout(
+@@ -790,6 +794,365 @@ function buildOccurrenceIndex(nodes: TreeDisplayNode[]): Record<string, string[]
+ 	return map;
+ }
+ 
++/**
++ * Everyone in the archive once, a generation per level. Couples stay side by side and every
++ * family gets its own lane between levels, so no two families share a line.
++ */
++function computeWholeFamily(
++	index: GraphIndex,
++	rootId: string,
++	orientation: TreeOrientation,
++	nodeWidth: number,
++	nodeHeight: number
++): TreeLayoutResult {
++	const ids = [rootId, ...[...index.personMap.keys()].filter((id) => id !== rootId)];
++	const parentsOf = (id: string) => index.parentsByChild.get(id) ?? [];
++	const childrenOf = (id: string) => index.childrenByParent.get(id) ?? [];
++	const spousesOf = (id: string) => index.spousesByPerson.get(id) ?? [];
++
++	const gen = new Map<string, number>();
++	for (const seed of ids) {
++		if (gen.has(seed)) continue;
++		gen.set(seed, 0);
++		const queue = [seed];
++		for (let i = 0; i < queue.length; i++) {
++			const id = queue[i]!;
++			const g = gen.get(id)!;
++			const visit = (other: string, level: number) => {
++				if (gen.has(other)) return;
++				gen.set(other, level);
++				queue.push(other);
++			};
++			for (const s of spousesOf(id)) visit(s.spouseId, g);
++			for (const p of parentsOf(id)) visit(p.parentId, g + 1);
++			for (const c of childrenOf(id)) visit(c.childId, g - 1);
++		}
++	}
++
++	interface Block { members: string[]; gen: number; pos: number }
++	const blockOf = new Map<string, Block>();
++	const partners = (id: string) => spousesOf(id).map((s) => s.spouseId).filter((s) => gen.get(s) === gen.get(id));
++	for (const id of ids) {
++		if (blockOf.has(id)) continue;
++		const all = [id];
++		for (let i = 0; i < all.length; i++) for (const s of partners(all[i]!)) if (!all.includes(s)) all.push(s);
++		const block: Block = { members: [], gen: gen.get(id)!, pos: 0 };
++		const walk = (m: string) => {
++			if (block.members.includes(m)) return;
++			block.members.push(m);
++			partners(m).forEach(walk);
++		};
++		walk(all.find((m) => partners(m).length <= 1) ?? id);
++		for (const m of block.members) blockOf.set(m, block);
++	}
++
++	const horizontal = orientation === 'horizontal';
++	const size = horizontal ? nodeHeight : nodeWidth;
++	const step = size + 14; // between spouses
++	const between = 26; // between neighbouring blocks
++	const span = (b: Block) => (b.members.length - 1) * step + size;
++	const centre = (id: string) => {
++		const b = blockOf.get(id)!;
++		return b.pos + b.members.indexOf(id) * step + size / 2;
++	};
++	const mean = (list: number[]) => list.reduce((a, b) => a + b, 0) / list.length;
++
++	interface Family { parents: string[]; children: string[]; gen: number; lane: number }
++	const families = new Map<string, Family>();
++	const familyKey = (child: string) => `${gen.get(child)}|${parentsOf(child).map((p) => p.parentId).sort().join('|')}`;
++	for (const id of ids) {
++		const parents = parentsOf(id).map((p) => p.parentId);
++		if (parents.length === 0) continue;
++		const key = familyKey(id);
++		const family = families.get(key) ?? { parents, children: [], gen: gen.get(id)!, lane: 0.5 };
++		family.children.push(id);
++		families.set(key, family);
++	}
++	const familiesUnder = new Map<Block, Family[]>();
++	for (const f of families.values()) {
++		for (const b of new Set(f.parents.map((p) => blockOf.get(p)!))) familiesUnder.set(b, [...(familiesUnder.get(b) ?? []), f]);
++	}
++
++	// Seed order: walk outward from the focal person, his side's parents before him, her side's after.
++	const rows = new Map<number, Block[]>();
++	const seen = new Set<Block>();
++	const seedWalk = (b: Block) => {
++		if (seen.has(b)) return;
++		seen.add(b);
++		const up = b.members.map((m) => [...new Set(parentsOf(m).map((p) => blockOf.get(p.parentId)!))]);
++		const half = Math.ceil(up.length / 2);
++		up.slice(0, half).flat().forEach(seedWalk);
++		rows.set(b.gen, [...(rows.get(b.gen) ?? []), b]);
++		for (const f of familiesUnder.get(b) ?? []) for (const c of f.children) seedWalk(blockOf.get(c)!);
++		up.slice(half).flat().forEach(seedWalk);
++	};
++	for (const id of ids) seedWalk(blockOf.get(id)!);
++	const levels = [...rows.keys()].sort((a, b) => a - b);
++
++	const wishes = (b: Block, up: boolean, down: boolean): number[] => {
++		const out: number[] = [];
++		if (up) for (const m of b.members) {
++			const parents = parentsOf(m);
++			if (parents.length > 0) out.push(b.pos + mean(parents.map((p) => centre(p.parentId))) - centre(m));
++		}
++		if (down) for (const f of familiesUnder.get(b) ?? []) {
++			out.push(b.pos + mean(f.children.map(centre)) - mean(f.parents.map(centre)));
++		}
++		return out;
++	};
++	/** Least-squares positions for a row in its current order, without overlaps (pool adjacent violators). */
++	const settle = (row: Block[], wish: number[]) => {
++		const offsets: number[] = [];
++		let run = 0;
++		for (const b of row) {
++			offsets.push(run);
++			run += span(b) + between;
++		}
++		const pools: Array<{ sum: number; n: number }> = [];
++		row.forEach((_, i) => {
++			pools.push({ sum: wish[i]! - offsets[i]!, n: 1 });
++			while (pools.length > 1) {
++				const last = pools[pools.length - 1]!;
++				const prev = pools[pools.length - 2]!;
++				if (prev.sum / prev.n <= last.sum / last.n) break;
++				prev.sum += last.sum;
++				prev.n += last.n;
++				pools.pop();
++			}
++		});
++		let i = 0;
++		for (const pool of pools) for (let n = 0; n < pool.n; n++, i++) row[i]!.pos = pool.sum / pool.n + offsets[i]!;
++	};
++	const relax = (rounds: number) => {
++		for (let r = 0; r < rounds; r++) {
++			for (const g of r % 2 ? levels : [...levels].reverse()) {
++				const row = rows.get(g)!;
++				settle(row, row.map((b) => { const w = wishes(b, true, true); return w.length ? mean(w) : b.pos; }));
++			}
++		}
++	};
++
++	/** Crossings between family lines in the gap below generation g + 1. */
++	const crossings = (g: number): number => {
++		const lines: Array<[number, number]> = [];
++		for (const f of families.values()) {
++			if (f.gen !== g) continue;
++			const from = mean(f.parents.map(centre));
++			for (const c of f.children) lines.push([from, centre(c)]);
++		}
++		let n = 0;
++		for (let i = 0; i < lines.length; i++) for (let j = i + 1; j < lines.length; j++) {
++			if ((lines[i]![0] - lines[j]![0]) * (lines[i]![1] - lines[j]![1]) < 0) n++;
++		}
++		return n;
++	};
++	const SPLIT_COST = 6;
++	/** Strangers standing between brothers and sisters: worse than a crossing. */
++	const splits = (g: number): number => {
++		const row = rows.get(g) ?? [];
++		let n = 0;
++		for (const f of families.values()) {
++			if (f.gen !== g || f.children.length < 2) continue;
++			const own = [...new Set(f.children.map((c) => blockOf.get(c)!))];
++			const from = Math.min(...own.map((b) => b.pos));
++			const to = Math.max(...own.map((b) => b.pos));
++			n += row.filter((b) => b.pos >= from && b.pos <= to).length - own.length;
++		}
++		return n;
++	};
++	const total = () => levels.reduce((sum, g) => sum + crossings(g) + SPLIT_COST * splits(g), 0);
++	const pack = (row: Block[]) => {
++		let at = row[0]!.pos;
++		for (const b of row) {
++			b.pos = at;
++			at += span(b) + between;
++		}
++	};
++	for (const row of rows.values()) pack(row);
++	relax(20);
++
++	let best = Infinity;
++	let bestOrder = new Map<number, Block[]>();
++	let bestMembers = new Map<Block, string[]>();
++	const keep = () => {
++		const now = total();
++		if (now >= best) return;
++		best = now;
++		bestOrder = new Map([...rows].map(([g, row]) => [g, [...row]]));
++		bestMembers = new Map([...seen].map((b) => [b, [...b.members]]));
++	};
++	/** Brothers and sisters still apart: move them together, trying each of them at either end. */
++	const gather = (f: Family): boolean => {
++		const row = rows.get(f.gen)!;
++		const own = row.filter((b) => f.children.some((c) => blockOf.get(c) === b));
++		if (own.length < 2 || row.indexOf(own[own.length - 1]!) - row.indexOf(own[0]!) < own.length) return false;
++		const before = [...row];
++		const others = row.filter((b) => !own.includes(b));
++		const local = () => crossings(f.gen) + crossings(f.gen - 1) + SPLIT_COST * splits(f.gen);
++		const lay = (order: Block[]) => {
++			row.splice(0, row.length, ...order);
++			pack(row);
++		};
++		let now = local();
++		let best = before;
++		for (const b of own) {
++			const rest = own.filter((o) => o !== b);
++			for (const group of [[b, ...rest], [...rest, b]]) for (let at = 0; at <= others.length; at++) {
++				const order = [...others.slice(0, at), ...group, ...others.slice(at)];
++				lay(order);
++				const moved = local();
++				if (moved < now) { now = moved; best = order; }
++			}
++		}
++		lay(best);
++		return best !== before;
++	};
++	/** Turn couples round and move blocks along their row while that helps. */
++	const untangle = () => {
++		for (let pass = 0; pass < 8; pass++) {
++			let changed = false;
++			for (const g of levels) {
++				const row = rows.get(g)!;
++				const local = () => crossings(g) + crossings(g - 1) + SPLIT_COST * splits(g);
++				let now = local();
++				for (const b of [...row]) {
++					b.members.reverse();
++					const turned = local();
++					if (turned < now) { now = turned; changed = true; } else b.members.reverse();
++					const from = row.indexOf(b);
++					let to = from;
++					row.splice(from, 1);
++					for (let at = 0; at <= row.length; at++) {
++						if (at === from) continue;
++						row.splice(at, 0, b);
++						pack(row);
++						const moved = local();
++						if (moved < now) { now = moved; to = at; changed = true; }
++						row.splice(at, 1);
++					}
++					row.splice(to, 0, b);
++					pack(row);
++				}
++			}
++			for (const f of families.values()) if (f.children.length > 1 && gather(f)) changed = true;
++			if (!changed) return;
++		}
++	};
++	keep();
++	untangle();
++	keep();
++	for (let sweep = 0; sweep < 8; sweep++) {
++		const up = sweep % 2 === 0;
++		for (const g of up ? [...levels].reverse() : levels) {
++			const row = rows.get(g)!;
++			const wish = new Map(row.map((b) => { const w = wishes(b, up, !up); return [b, w.length ? mean(w) : b.pos]; }));
++			row.sort((a, b) => wish.get(a)! - wish.get(b)!);
++			settle(row, row.map((b) => wish.get(b)!));
++		}
++		untangle();
++		keep();
++	}
++	for (const [g, row] of bestOrder) rows.set(g, row);
++	for (const [b, members] of bestMembers) b.members = members;
++	for (const row of rows.values()) pack(row);
++	/** Close bands that are empty on every level. */
++	const squeeze = () => {
++		const all = [...seen].sort((a, b) => a.pos - b.pos);
++		let end = all[0]!.pos;
++		let shift = 0;
++		for (const b of all) {
++			const gap = b.pos - end;
++			if (gap > between) shift += gap - between;
++			end = Math.max(end, b.pos + span(b));
++			b.pos -= shift;
++		}
++	};
++	for (let i = 0; i < 12; i++) {
++		relax(50);
++		squeeze();
++	}
++
++	// Lanes: families whose lines run past each other in the same gap are kept apart.
++	const lanesIn = new Map<number, number>();
++	for (const g of levels) {
++		const ends: number[] = [];
++		const spans = [...families.values()].filter((f) => f.gen === g).map((f) => {
++			const at = [...f.parents, ...f.children].map(centre);
++			return { f, from: Math.min(...at), to: Math.max(...at) };
++		}).sort((a, b) => a.from - b.from);
++		for (const s of spans) {
++			let lane = ends.findIndex((end) => end + 12 < s.from);
++			if (lane < 0) lane = ends.length;
++			ends[lane] = s.to;
++			s.f.lane = lane;
++		}
++		for (const s of spans) s.f.lane = (s.f.lane + 1) / (ends.length + 1);
++		lanesIn.set(g, ends.length);
++	}
++	const depthAt = new Map<number, number>();
++	let along = 0;
++	for (const g of levels) {
++		depthAt.set(g, along);
++		along += (horizontal ? nodeWidth : nodeHeight) + Math.max(56, 16 * ((lanesIn.get(g) ?? 0) + 1));
++	}
++
++	const zero = depthAt.get(0)!;
++	const nodes: TreeDisplayNode[] = ids.map((id) => {
++		const g = gen.get(id)!;
++		const across = centre(id) - centre(rootId) - size / 2;
++		const depthPos = depthAt.get(g)! - zero;
++		return {
++			occurrenceId: `fam:${id}`,
++			personId: id,
++			person: index.personMap.get(id)!,
++			generation: g,
++			depth: Math.abs(g),
++			x: horizontal ? depthPos : across,
++			y: horizontal ? across : -depthPos,
++			width: nodeWidth,
++			height: nodeHeight,
++			isRepeatOccurrence: false,
++			parentOccurrenceIds: parentsOf(id).map((p) => `fam:${p.parentId}`),
++			childOccurrenceIds: childrenOf(id).map((c) => `fam:${c.childId}`),
++			spouseOccurrenceIds: spousesOf(id).map((s) => `fam:${s.spouseId}`),
++			side: id === rootId ? 'root' : g > 0 ? 'ancestor' : 'descendant'
++		};
++	});
++	const edges: TreeDisplayEdge[] = [];
++	const connect = (from: string, to: string, rel: { kind: RelationshipKind; epistemic: EpistemicGrade }, lane?: number) =>
++		edges.push({
++			id: `edge:fam:${from}->${to}`,
++			fromOccurrenceId: `fam:${from}`,
++			toOccurrenceId: `fam:${to}`,
++			fromPersonId: from,
++			toPersonId: to,
++			kind: rel.kind,
++			epistemic: rel.epistemic,
++			lane
++		});
++	for (const id of ids) {
++		for (const p of parentsOf(id)) connect(p.parentId, id, p, families.get(familyKey(id))!.lane);
++		for (const s of spousesOf(id)) if (id < s.spouseId) connect(id, s.spouseId, s);
++	}
++
++	return {
++		perspective: 'family',
++		orientation,
++		rootPersonId: rootId,
++		nodes,
++		edges,
++		bounds: computeBounds(nodes),
++		maxGenerationUp: Math.max(...levels),
++		maxGenerationDown: Math.max(0, -Math.min(...levels)),
++		repeatOccurrenceCount: 0,
++		occurrenceByPersonId: buildOccurrenceIndex(nodes),
++		relationshipPath: null
++	};
++}
++
++/** The store recomputes its layout on every selection; the whole family does not change with it. */
++const wholeFamilyCache = new WeakMap<PublishedBundle, Map<string, TreeLayoutResult>>();
++
+ export function computeTreeLayout(
+ 	bundle: PublishedBundle,
+ 	options: TreeLayoutOptions
+@@ -826,6 +1189,15 @@ export function computeTreeLayout(
+ 		};
+ 	}
+ 
++	if (options.perspective === 'family') {
++		const key = `${fallbackRootId}|${orientation}`;
++		const cached = wholeFamilyCache.get(bundle) ?? new Map<string, TreeLayoutResult>();
++		wholeFamilyCache.set(bundle, cached);
++		const result = cached.get(key) ?? computeWholeFamily(index, fallbackRootId, orientation, options.nodeWidth ?? 200, options.nodeHeight ?? 48);
++		cached.set(key, result);
++		return result;
++	}
++
+ 	// --- 5. Relationship Path Perspective ---
+ 	if (options.perspective === 'path') {
+ 		const targetId =
+@@ -1407,6 +1779,144 @@ export function computeTreeLayout(
  		walk(tree, undefined);
  	};
  
@@ -4242,7 +4995,7 @@ index c21407d..7bf2a4b 100644
  	const rootOccId = nextOccId('root', fallbackRootId);
  	primaryByPerson.set(fallbackRootId, rootOccId);
  
-@@ -1473,6 +1613,12 @@ export function computeTreeLayout(
+@@ -1473,6 +1983,12 @@ export function computeTreeLayout(
  		);
  		assignDescendantCenters(descTree, 0);
  		emitDescendants(descTree, descTree.centerUnit, true);
@@ -4256,10 +5009,18 @@ index c21407d..7bf2a4b 100644
  
  	const maxGenerationUp = nodes.reduce((acc, n) => Math.max(acc, n.generation), 0);
 diff --git a/apps/web/src/lib/stores/archive.svelte.ts b/apps/web/src/lib/stores/archive.svelte.ts
-index d7bc4c8..e5e8b33 100644
+index d7bc4c8..f99bcdd 100644
 --- a/apps/web/src/lib/stores/archive.svelte.ts
 +++ b/apps/web/src/lib/stores/archive.svelte.ts
-@@ -109,6 +109,17 @@ function sanitizeLocalDataPath(raw: string | null): string | null {
+@@ -88,6 +88,7 @@ const VALID_VIEWS = new Set<ActiveView>([
+ ]);
+ 
+ const VALID_TREE_MODES = new Set<TreePerspective>([
++	'family',
+ 	'pedigree',
+ 	'hourglass',
+ 	'descendant',
+@@ -109,6 +110,17 @@ function sanitizeLocalDataPath(raw: string | null): string | null {
  	return trimmed;
  }
  
@@ -4277,7 +5038,25 @@ index d7bc4c8..e5e8b33 100644
  async function fetchValidatedBundle(url: string): Promise<PublishedBundle | null> {
  	try {
  		const res = await fetch(url, {
-@@ -516,6 +527,14 @@ export class ArchiveStore {
+@@ -167,7 +179,7 @@ export class ArchiveStore {
+ 	// --- Navigation & perspective state ---
+ 	activeView = $state<ActiveView>('overview');
+ 	perspectiveRootId = $state<string>('');
+-	treeMode = $state<TreePerspective>('hourglass');
++	treeMode = $state<TreePerspective>('family');
+ 	treeOrientation = $state<TreeOrientation>('horizontal');
+ 	pathTargetPersonId = $state<string | null>(null);
+ 
+@@ -415,7 +427,7 @@ export class ArchiveStore {
+ 			if (this.perspectiveRootId && this.bundle && this.perspectiveRootId !== this.bundle.probandId) {
+ 				nextParams.set('root', this.perspectiveRootId);
+ 			}
+-			if (this.activeView === 'tree' && this.treeMode !== 'hourglass') {
++			if (this.activeView === 'tree' && this.treeMode !== 'family') {
+ 				nextParams.set('mode', this.treeMode);
+ 			}
+ 
+@@ -516,6 +528,14 @@ export class ArchiveStore {
  			}
  
  			if (import.meta.env.DEV) {
@@ -4292,7 +5071,7 @@ index d7bc4c8..e5e8b33 100644
  				const localPreview = await fetchValidatedBundle('/local-preview/published-bundle.json');
  				if (localPreview) {
  					this.applyBundle(localPreview, 'family', '/local-preview/published-bundle.json');
-@@ -523,6 +542,13 @@ export class ArchiveStore {
+@@ -523,6 +543,13 @@ export class ArchiveStore {
  				}
  			}
  
@@ -4573,10 +5352,10 @@ index 916e007..2268a44 100644
  		return prettyCaption(title.split('/').pop() ?? title);
 diff --git a/apps/web/src/lib/ui/he.ts b/apps/web/src/lib/ui/he.ts
 new file mode 100644
-index 0000000..41b6ab2
+index 0000000..c01b0f3
 --- /dev/null
 +++ b/apps/web/src/lib/ui/he.ts
-@@ -0,0 +1,821 @@
+@@ -0,0 +1,822 @@
 +/**
 + * Hebrew for the app's own chrome — labels, headings, buttons, empty states.
 + * Archive CONTENT (names, places, biographies, stories) is translated in the
@@ -4822,6 +5601,7 @@ index 0000000..41b6ab2
 +	img: 'תמ׳',
 +
 +	// --- Tree ---
++	'Whole family': 'כל המשפחה',
 +	Hourglass: 'שעון חול',
 +	Pedigree: 'אבות',
 +	Descendant: 'צאצאים',
@@ -5398,6 +6178,19 @@ index 0000000..41b6ab2
 +export function heDecade(label: string): string {
 +	return he() ? label.replace(/^(\d+)s$/, 'שנות ה־$1') : label;
 +}
+diff --git a/apps/web/src/lib/ui/ui.svelte.ts b/apps/web/src/lib/ui/ui.svelte.ts
+index bade71e..e667a51 100644
+--- a/apps/web/src/lib/ui/ui.svelte.ts
++++ b/apps/web/src/lib/ui/ui.svelte.ts
+@@ -108,7 +108,7 @@ class UiState {
+ 	}
+ 
+ 	viewAs(personId: string): void {
+-		if (archiveStore.treeMode === 'path') archiveStore.setTreeMode('hourglass');
++		if (archiveStore.treeMode === 'path' || archiveStore.treeMode === 'family') archiveStore.setTreeMode('hourglass');
+ 		archiveStore.setPerspectiveRoot(personId);
+ 		archiveStore.setView('tree');
+ 		this.dossierExpanded = false;
 diff --git a/apps/web/src/routes/+layout.svelte b/apps/web/src/routes/+layout.svelte
 index 101a19e..2180797 100644
 --- a/apps/web/src/routes/+layout.svelte

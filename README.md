@@ -47,4 +47,4 @@ You need a Mac or Linux computer with `git`, `python3` and `npm`, and [Claude Co
 
 ## Credits
 
-The viewer is [Found](https://github.com/0xBreadguy/found) by 0xBreadguy, MIT license. `setup.sh` downloads it and applies `build/found.patch`: Hebrew and right-to-left, in-laws and cousins in the tree view, and smaller fixes.
+The viewer is [Found](https://github.com/0xBreadguy/found) by 0xBreadguy, MIT license. `setup.sh` downloads it and applies `build/found.patch`: Hebrew and right-to-left, a "Whole family" tree with everyone on one page, brothers and sisters named, in-laws and cousins, and smaller fixes.

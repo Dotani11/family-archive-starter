@@ -35,3 +35,24 @@ test("nobody in the archive is left unconnected", () => {
   while (todo.length) { const id = todo.pop()!; for (const n of [...parents(id), ...children(id), ...spouses(id)]) if (!seen.has(n)) { seen.add(n); todo.push(n); } }
   expect(bundle.people.filter((p: any) => !seen.has(p.id)).map((p: any) => p.displayName)).toEqual([]);
 });
+
+for (const orientation of ["horizontal", "vertical"]) {
+  test(`the whole-family view draws everyone once, every link, no overlaps, ${orientation}`, () => {
+    const { nodes, edges } = computeTreeLayout(bundle, { perspective: "family", rootPersonId: bundle.probandId, orientation });
+    expect(nodes.map((n: any) => n.personId).sort()).toEqual(bundle.people.map((p: any) => p.id).sort());
+    const drawn = new Set(edges.flatMap((e: any) => [`${e.fromPersonId}>${e.toPersonId}`, ...(couple(e) ? [`${e.toPersonId}>${e.fromPersonId}`] : [])]));
+    expect(rels.filter((r) => !drawn.has(`${r.fromId}>${r.toId}`))).toEqual([]);
+    const gen = new Map(nodes.map((n: any) => [n.personId, n.generation]));
+    expect(rels.filter((r) => gen.get(r.fromId) !== (gen.get(r.toId) as number) + (couple(r) ? 0 : 1))).toEqual([]);
+    nodes.forEach((a: any, i: number) => nodes.slice(i + 1).forEach((b: any) =>
+      expect(a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height).toBe(false)));
+  });
+}
+
+test("the whole-family view keeps the home person beside their brothers and sisters", () => {
+  const { nodes } = computeTreeLayout(bundle, { perspective: "family", rootPersonId: bundle.probandId });
+  const row = nodes.filter((n: any) => n.generation === 0).sort((a: any, b: any) => a.y - b.y).map((n: any) => n.personId);
+  const own = new Set([bundle.probandId, ...siblings(bundle.probandId)].flatMap((p) => [p, ...spouses(p)]));
+  const at = row.flatMap((id: string, i: number) => (own.has(id) ? [i] : []));
+  expect(at[at.length - 1] - at[0]).toBe(own.size - 1);
+});

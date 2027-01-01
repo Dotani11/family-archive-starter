@@ -20,3 +20,17 @@ for name in ("published-bundle.json", "published-bundle.he.json"):
     (SITE / "family" / name).write_text(json.dumps(b, ensure_ascii=False))
 shutil.copy(ROOT / "data/updates.json", SITE / "family/updates.json")   # the "what is new" list
 print("site ready:", len(b["people"]), "people,", len(b["media"]), "pictures")
+
+# What the chat box may read (netlify/ask.js). It is bundled into the function and never served as a file.
+_he = {p["id"]: p["displayName"] for p in b["people"]}   # b is the Hebrew bundle here, the last one in the loop
+_b = json.loads((SITE / "family/published-bundle.json").read_text())
+_place = {p["id"]: p["canonicalName"] for p in _b["places"]}
+_open = {m["personId"]: {"question": m["prompt"], "wouldAnswerIt": m["whatWouldUnlock"]} for m in _b["mysteries"]}
+(ROOT / "netlify/ask-data.json").write_text(json.dumps({"home": _b["probandId"], "people": [{
+    "id": p["id"], "name": p["displayName"], "he": _he[p["id"]], "sex": p.get("sex", ""),
+    "born": p.get("birth", {}).get("raw", ""), "died": p.get("death", {}).get("raw", ""),
+    "bornAt": _place.get(p.get("birthPlaceId"), ""), "diedAt": _place.get(p.get("deathPlaceId"), ""),
+    "living": bool(p.get("isLiving")), "side": "", "evidence": p.get("epistemic", ""),
+    "notes": p.get("summary", ""), "open": _open.get(p["id"])} for p in _b["people"]],
+    "links": [[r["fromId"], r["toId"], r["kind"], r["epistemic"]] for r in _b["relationships"]],
+}, ensure_ascii=False))

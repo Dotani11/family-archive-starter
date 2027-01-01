@@ -33,6 +33,7 @@ You need a Mac or Linux computer with `git`, `python3` and `npm`, and [Claude Co
 | `letters/` | Letters to archives, in English, Slovak and Ukrainian |
 | `docs/` | The guides |
 | `CLAUDE.md` | The rules Claude follows here |
+| `netlify/ask.js` | The *Ask Claude* box of the private website. It needs your own key: [docs/6-private-website.md](docs/6-private-website.md) |
 | `build/`, `netlify/` | The machinery. You should not need to touch it |
 | `data/` | Made by the build: a GEDCOM file that any genealogy program opens, and JSON |
 

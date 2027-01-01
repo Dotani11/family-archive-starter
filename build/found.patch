@@ -11,7 +11,7 @@ index 81f0517..2eb0bce 100644
      "pmtiles": "^4.3.0",
      "topojson-client": "^3.1.0",
 diff --git a/apps/web/src/lib/components/AppHeader.svelte b/apps/web/src/lib/components/AppHeader.svelte
-index 9fe0645..3ee4913 100644
+index 9fe0645..e17e5bf 100644
 --- a/apps/web/src/lib/components/AppHeader.svelte
 +++ b/apps/web/src/lib/components/AppHeader.svelte
 @@ -1,16 +1,17 @@
@@ -72,7 +72,7 @@ index 9fe0645..3ee4913 100644
  		{#each VIEWS as view (view.id)}
  			<button
  				type="button"
-@@ -91,7 +92,7 @@
+@@ -91,23 +92,44 @@
  		<button
  			type="button"
  			class="icon-btn mobile-only"
@@ -81,7 +81,22 @@ index 9fe0645..3ee4913 100644
  			onclick={() => (ui.searchOpen = true)}
  		>
  			<Icon name="search" size={18} />
-@@ -102,12 +103,21 @@
+ 		</button>
++		{#if archiveStore.sourceKind === 'family'}
++			<button
++				type="button"
++				class="btn btn--accent ask-btn"
++				title={t('Ask about the family')}
++				aria-expanded={ui.askOpen}
++				onclick={() => (ui.askOpen = !ui.askOpen)}
++			>
++				<Icon name="chat" size={16} />
++				{t('Ask Claude')}
++			</button>
++		{/if}
+ 		<button
+ 			type="button"
+ 			class="btn desktop-only-flex"
  			onclick={() => archiveStore.openModal('drop-file')}
  		>
  			<Icon name="folder" size={15} />
@@ -105,10 +120,13 @@ index 9fe0645..3ee4913 100644
  			aria-pressed={archiveStore.theme === 'dark'}
  			onclick={() => archiveStore.toggleTheme()}
  		>
-@@ -200,6 +210,11 @@
+@@ -200,6 +222,14 @@
  		flex: none;
  	}
  
++	.ask-btn {
++		white-space: nowrap;
++	}
 +	.lang-toggle {
 +		font-size: 12px;
 +		font-weight: 600;
@@ -117,6 +135,340 @@ index 9fe0645..3ee4913 100644
  	.theme-toggle {
  		position: relative;
  	}
+diff --git a/apps/web/src/lib/components/AskPanel.svelte b/apps/web/src/lib/components/AskPanel.svelte
+new file mode 100644
+index 0000000..fab92ee
+--- /dev/null
++++ b/apps/web/src/lib/components/AskPanel.svelte
+@@ -0,0 +1,328 @@
++<script lang="ts">
++	/**
++	 * A chat box over the archive. The questions go to /api/ask on the family's own site, which
++	 * lets Claude look things up in the archive. The conversation lives only in this open page.
++	 */
++	import { onDestroy, tick } from 'svelte';
++	import Icon from './Icon.svelte';
++	import { archiveStore } from '$lib/stores/archive.svelte';
++	import { ui } from '$lib/ui/ui.svelte';
++	import { sheetIn, sheetOut } from '$lib/ui/motion';
++	import { he, t } from '$lib/ui/he';
++
++	type Turn = { role: 'user' | 'assistant'; content: string };
++	const PROBLEMS: Record<string, string> = {
++		not_here: t('The question box works on the private website, not in the view on this computer.'),
++		no_key: t('The question box is not switched on yet. The site owner needs to add a Claude key.'),
++		bad_key: t('Claude did not accept the key. The site owner needs to check it.'),
++		daily_limit: t('That was the last question for today. Come back tomorrow.'),
++		busy: t('Claude is busy. Try again in a minute.'),
++		cut_short: t('The answer was too long and stopped here.'),
++		no_answer: t('Claude gave no answer to this. Try asking it another way.')
++	};
++	const EXAMPLES = [
++		t('Who is the oldest person in this archive?'),
++		t('Who were the parents of my great-grandparents?'),
++		t('What is still unknown about the family?')
++	];
++
++	let turns = $state<Turn[]>([]);
++	let draft = $state('');
++	let problem = $state('');
++	let waiting = $state(false);
++	let log: HTMLElement | null = $state(null);
++	/** Height kept for the newest answer, so its question can sit at the top while it is written. */
++	let room = $state(0);
++	let box: HTMLTextAreaElement | null = $state(null);
++	let stop: AbortController | null = null;
++
++	$effect(() => {
++		if (ui.askOpen) void tick().then(() => box?.focus());
++	});
++	onDestroy(() => stop?.abort());
++
++	/** "[[p_1|Name]]" becomes a link; a marker still arriving at the end is held back. */
++	function pieces(text: string): Array<{ text: string; id?: string }> {
++		const out: Array<{ text: string; id?: string }> = [];
++		let at = 0;
++		for (const m of text.matchAll(/\[\[(p_\w+)\|([^\]]+)\]\]/g)) {
++			out.push({ text: text.slice(at, m.index) });
++			const known = archiveStore.bundle?.people.some((p) => p.id === m[1]);
++			out.push(known ? { text: m[2]!, id: m[1] } : { text: m[2]! });
++			at = m.index + m[0].length;
++		}
++		out.push({ text: text.slice(at).replace(/\[\[?[^\]]*\]?$/, (tail) => (tail.startsWith('[[') || tail === '[' ? '' : tail)) });
++		return out;
++	}
++
++	function show(id: string) {
++		if (archiveStore.bundle?.people.some((p) => p.id === id)) ui.showInTree(id);
++		else {
++			ui.viewAs(id);
++			archiveStore.selectPerson(id);
++		}
++		if (ui.isMobile) ui.askOpen = false;
++	}
++
++	async function send(question: string) {
++		const text = question.trim();
++		if (!text || waiting) return;
++		problem = '';
++		draft = '';
++		waiting = true;
++		turns.push({ role: 'user', content: text });
++		const asked = $state.snapshot(turns);
++		turns.push({ role: 'assistant', content: '' });
++		const answer = turns[turns.length - 1]!;
++		stop = new AbortController();
++		// The new question goes to the top and the view stays there, so the answer is read from its first line.
++		await tick();
++		const asking = log && [...log.querySelectorAll<HTMLElement>('.question')].at(-1);
++		if (log && asking) {
++			room = Math.max(0, log.clientHeight - asking.offsetHeight - 44); // 44: the log's padding and one gap
++			await tick();
++			log.scrollTo({ top: asking.offsetTop - log.offsetTop - 16 });
++		}
++		let code = '';
++		try {
++			const res = await fetch('/api/ask', {
++				method: 'POST',
++				headers: { 'Content-Type': 'application/json' },
++				body: JSON.stringify({ messages: asked }),
++				signal: stop.signal
++			});
++			if (res.status === 404) code = 'not_here';
++			else if (!res.ok || !res.body) {
++				code = ((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? 'unavailable';
++			} else {
++				const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
++				let all = '';
++				for (let part = await reader.read(); !part.done; part = await reader.read()) {
++					all += part.value;
++					[answer.content, code = ''] = all.split('\u0000') as [string, string?];
++				}
++			}
++		} catch {
++			if (!stop.signal.aborted) code = 'unavailable';
++		}
++		waiting = false;
++		if (code) problem = PROBLEMS[code] ?? t('The question did not go through. Try again.');
++		// An exchange with no answer is taken back, so the next question starts clean.
++		if (!answer.content.trim()) {
++			turns.splice(-2);
++			draft ||= text;
++			room = 0;
++			await tick();
++			log?.scrollTo({ top: log.scrollHeight });
++		}
++	}
++</script>
++
++{#if ui.askOpen}
++	<div
++		class="ask"
++		role="dialog"
++		tabindex="-1"
++		aria-label={t('Ask about the family')}
++		onkeydown={(e) => {
++			if (e.key !== 'Escape') return;
++			e.preventDefault();
++			ui.askOpen = false;
++		}}
++		in:sheetIn
++		out:sheetOut
++	>
++		<header>
++			<h2>{t('Ask about the family')}</h2>
++			{#if turns.length > 0 && !waiting}
++				<button type="button" class="link" onclick={() => ((turns = []), (problem = ''))}>{t('New conversation')}</button>
++			{/if}
++			<button type="button" class="icon-btn" aria-label={t('Close')} onclick={() => (ui.askOpen = false)}>
++				<Icon name="close" size={16} />
++			</button>
++		</header>
++
++		<div class="log" bind:this={log} aria-live="polite" aria-busy={waiting}>
++			{#if turns.length === 0}
++				<p class="intro">
++					{t('Ask who someone was or how two people are connected. Answers come from this archive. Claude can make mistakes, so check what matters in the person’s file.')}
++				</p>
++				{#each EXAMPLES as example (example)}
++					<button type="button" class="example" onclick={() => send(example)}>{example}</button>
++				{/each}
++			{/if}
++			{#each turns as turn, i (i)}
++				{#if turn.role === 'user'}
++					<p class="question" dir="auto">{turn.content}</p>
++				{:else}
++					<div class="reply" style:min-height={i === turns.length - 1 ? `${room}px` : undefined}>
++						{#if turn.content}
++							<p class="answer" dir="auto">{#each pieces(turn.content) as piece, j (j)}{#if piece.id}<button type="button" class="person" onclick={() => show(piece.id!)}>{piece.text}</button>{:else}{piece.text}{/if}{/each}</p>
++						{:else}
++							<p class="reading"><Icon name="spinner" size={14} spin /> {t('Reading the archive')}</p>
++						{/if}
++						{#if problem && i === turns.length - 1}<p class="problem" role="alert">{problem}</p>{/if}
++					</div>
++				{/if}
++			{/each}
++			{#if problem && turns.length === 0}<p class="problem" role="alert">{problem}</p>{/if}
++		</div>
++
++		<form
++			onsubmit={(e) => {
++				e.preventDefault();
++				void send(draft);
++			}}
++		>
++			<textarea
++				bind:this={box}
++				bind:value={draft}
++				rows="2"
++				maxlength="4000"
++				dir="auto"
++				aria-label={t('Your question')}
++				placeholder={t('Your question')}
++				onkeydown={(e) => {
++					if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return;
++					e.preventDefault();
++					void send(draft);
++				}}
++			></textarea>
++			{#if waiting}
++				<button type="button" class="btn" onclick={() => stop?.abort()}>{t('Stop')}</button>
++			{:else}
++				<button type="submit" class="btn" disabled={!draft.trim()}>{he() ? 'שאלו' : 'Ask'}</button>
++			{/if}
++		</form>
++		<p class="small">{t('Questions are sent to Claude, made by Anthropic, with the archive details needed to answer.')}</p>
++	</div>
++{/if}
++
++<style>
++	.ask {
++		position: fixed;
++		inset-inline-start: 16px; /* the person file opens on the other side */
++		bottom: 16px;
++		z-index: 60;
++		display: flex;
++		flex-direction: column;
++		width: min(420px, calc(100vw - 32px));
++		height: min(640px, calc(100dvh - var(--header-h) - 32px));
++		border: 1px solid var(--line);
++		border-radius: var(--r-md);
++		background: var(--paper);
++		box-shadow: 0 12px 40px rgb(0 0 0 / 0.16);
++	}
++	header {
++		display: flex;
++		align-items: center;
++		gap: 8px;
++		padding: 8px 8px 8px 16px;
++		border-bottom: 1px solid var(--line);
++	}
++	:global([dir='rtl']) header {
++		padding: 8px 16px 8px 8px;
++	}
++	h2 {
++		flex: 1;
++		font-size: 15px;
++		font-weight: 600;
++	}
++	.link {
++		font-size: 12.5px;
++	}
++	.log {
++		flex: 1;
++		min-height: 0;
++		overflow-y: auto;
++		display: flex;
++		flex-direction: column;
++		align-items: flex-start;
++		gap: 12px;
++		padding: 16px;
++		font-size: 14.5px;
++		line-height: 1.6;
++	}
++	.intro {
++		color: var(--ink-2);
++	}
++	.example {
++		padding: 8px 12px;
++		border: 1px solid var(--line);
++		border-radius: var(--r-md);
++		text-align: start;
++	}
++	.question {
++		align-self: flex-end;
++		max-width: 88%;
++		padding: 8px 12px;
++		border-radius: var(--r-md);
++		background: var(--sunken);
++		white-space: pre-wrap;
++		overflow-wrap: anywhere;
++	}
++	.reply {
++		flex-shrink: 0;
++		width: 100%;
++	}
++	.answer {
++		white-space: pre-wrap;
++		overflow-wrap: anywhere;
++	}
++	.person {
++		display: inline;
++		padding: 0;
++		font: inherit;
++		color: var(--accent);
++		text-decoration: underline;
++		text-underline-offset: 3px;
++		text-align: start;
++	}
++	.reading {
++		display: flex;
++		align-items: center;
++		gap: 8px;
++		color: var(--ink-3);
++	}
++	.problem {
++		color: var(--danger);
++	}
++	form {
++		display: flex;
++		align-items: flex-end;
++		gap: 8px;
++		padding: 12px 12px 6px;
++		border-top: 1px solid var(--line);
++	}
++	textarea {
++		flex: 1;
++		min-width: 0;
++		padding: 8px 10px;
++		border: 1px solid var(--line);
++		border-radius: var(--r-md);
++		background: var(--paper);
++		color: var(--ink);
++		font: inherit;
++		font-size: 16px; /* smaller text makes iPhones zoom the page in */
++		line-height: 1.4;
++		resize: none;
++	}
++	.small {
++		padding: 0 12px 10px;
++		font-size: 11.5px;
++		line-height: 1.4;
++		color: var(--ink-3);
++	}
++	@media (max-width: 899px) {
++		.ask {
++			inset: 0;
++			width: auto;
++			height: auto;
++			z-index: 80;
++			border: 0;
++			border-radius: 0;
++			padding-top: env(safe-area-inset-top, 0px);
++			padding-bottom: env(safe-area-inset-bottom, 0px);
++		}
++	}
++</style>
 diff --git a/apps/web/src/lib/components/ConfidenceMeter.svelte b/apps/web/src/lib/components/ConfidenceMeter.svelte
 index 86c56b6..222a2e9 100644
 --- a/apps/web/src/lib/components/ConfidenceMeter.svelte
@@ -277,10 +629,18 @@ index df41a7a..d6c5afc 100644
  					</span>
  					<Icon name="arrow-right" size={14} />
 diff --git a/apps/web/src/lib/components/Icon.svelte b/apps/web/src/lib/components/Icon.svelte
-index 8eccdd8..3c86b14 100644
+index 8eccdd8..6823f8a 100644
 --- a/apps/web/src/lib/components/Icon.svelte
 +++ b/apps/web/src/lib/components/Icon.svelte
-@@ -79,7 +79,7 @@
+@@ -26,6 +26,7 @@
+ 		flat: 'M3.5 6.5 9 4.5l6 2 5.5-2v13l-5.5 2-6-2-5.5 2ZM9 4.5v13M15 6.5v13',
+ 		clock: 'M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17ZM12 7.5V12l3 2',
+ 		book: 'M4.5 5.2c2.6-.7 5-.4 7.5 1.1 2.5-1.5 4.9-1.8 7.5-1.1v13.3c-2.6-.7-5-.4-7.5 1.1-2.5-1.5-4.9-1.8-7.5-1.1ZM12 6.3v13.3',
++		chat: 'M4.5 5.5h15v10.5h-8L7 20v-4H4.5Z',
+ 		help: 'M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17ZM9.6 9.6a2.5 2.5 0 1 1 3.6 2.2c-.8.5-1.2 1-1.2 2M12 16.6v.2',
+ 		image: 'M4.5 5.5h15v13h-15zM4.5 15.5l4-4 3.5 3.5 2.5-2.5 5 5M15 9.2v.1',
+ 		table: 'M4.5 5.5h15v13h-15zM4.5 10h15M4.5 14.3h15M9.5 10v8.5',
+@@ -79,7 +80,7 @@
  </script>
  
  <svg
@@ -289,7 +649,7 @@ index 8eccdd8..3c86b14 100644
  	width={size}
  	height={size}
  	viewBox="0 0 24 24"
-@@ -99,6 +99,10 @@
+@@ -99,6 +100,10 @@
  		flex: none;
  		display: block;
  	}
@@ -6481,10 +6841,10 @@ index 916e007..2268a44 100644
  		return prettyCaption(title.split('/').pop() ?? title);
 diff --git a/apps/web/src/lib/ui/he.ts b/apps/web/src/lib/ui/he.ts
 new file mode 100644
-index 0000000..1851edd
+index 0000000..06cbb5a
 --- /dev/null
 +++ b/apps/web/src/lib/ui/he.ts
-@@ -0,0 +1,830 @@
+@@ -0,0 +1,849 @@
 +/**
 + * Hebrew for the app's own chrome — labels, headings, buttons, empty states.
 + * Archive CONTENT (names, places, biographies, stories) is translated in the
@@ -6509,6 +6869,25 @@ index 0000000..1851edd
 +
 +const HE_UI: Record<string, string> = {
 +	// --- Views / navigation ---
++	'Ask about the family': 'שאלו על המשפחה',
++	'Ask Claude': 'שאלו את Claude',
++	'New conversation': 'שיחה חדשה',
++	'Your question': 'השאלה שלכם',
++	'Reading the archive': 'קורא בארכיון',
++	'Stop': 'עצירה',
++	'Ask who someone was or how two people are connected. Answers come from this archive. Claude can make mistakes, so check what matters in the person’s file.': 'אפשר לשאול מי היה אדם או איך שני אנשים קשורים. התשובות באות מהארכיון הזה. Claude יכול לטעות, לכן כדאי לבדוק דברים חשובים בתיק של האדם.',
++	'Questions are sent to Claude, made by Anthropic, with the archive details needed to answer.': 'השאלות נשלחות אל Claude של חברת Anthropic, עם פרטים מהארכיון שדרושים לתשובה.',
++	'Who were the parents of my great-grandparents?': 'מי היו ההורים של הסבים והסבתות רבא?',
++	'What is still unknown about the family?': 'מה עדיין לא ידוע על המשפחה?',
++	'The question box is not switched on yet. The site owner needs to add a Claude key.': 'תיבת השאלות עדיין לא הופעלה. בעל האתר צריך להוסיף מפתח של Claude.',
++	'Claude did not accept the key. The site owner needs to check it.': 'המפתח של Claude לא התקבל. בעל האתר צריך לבדוק אותו.',
++	'That was the last question for today. Come back tomorrow.': 'הגעתם למספר השאלות היומי. אפשר להמשיך מחר.',
++	'Claude is busy. Try again in a minute.': 'Claude עמוס כרגע. נסו שוב בעוד דקה.',
++	'The answer was too long and stopped here.': 'התשובה ארוכה מדי ונעצרה כאן.',
++	'Claude gave no answer to this. Try asking it another way.': 'Claude לא ענה על זה. נסו לשאול אחרת.',
++	'The question did not go through. Try again.': 'השאלה לא נשלחה. נסו שוב.',
++	'Who is the oldest person in this archive?': 'מי האדם המוקדם ביותר בארכיון?',
++	'The question box works on the private website, not in the view on this computer.': 'תיבת השאלות פועלת באתר הפרטי, לא בתצוגה במחשב הזה.',
 +	Index: 'מפתח',
 +	Tree: 'עץ',
 +	Atlas: 'מפה',
@@ -7316,10 +7695,18 @@ index 0000000..1851edd
 +	return he() ? label.replace(/^(\d+)s$/, 'שנות ה־$1') : label;
 +}
 diff --git a/apps/web/src/lib/ui/ui.svelte.ts b/apps/web/src/lib/ui/ui.svelte.ts
-index bade71e..e667a51 100644
+index bade71e..600bd17 100644
 --- a/apps/web/src/lib/ui/ui.svelte.ts
 +++ b/apps/web/src/lib/ui/ui.svelte.ts
-@@ -108,7 +108,7 @@ class UiState {
+@@ -32,6 +32,7 @@ class UiState {
+ 	dossierExpanded = $state(false);
+ 	moreOpen = $state(false);
+ 	searchOpen = $state(false);
++	askOpen = $state(false);
+ 
+ 	/** Cross-view camera requests; the nonce makes repeat requests fire again. */
+ 	treeFocus = $state<{ personId: string; nonce: number } | null>(null);
+@@ -108,7 +109,7 @@ class UiState {
  	}
  
  	viewAs(personId: string): void {
@@ -7344,10 +7731,17 @@ index 101a19e..2180797 100644
  	import { onMount } from 'svelte';
  	import { archiveStore } from '$lib/stores/archive.svelte';
 diff --git a/apps/web/src/routes/+page.svelte b/apps/web/src/routes/+page.svelte
-index 9528890..3879ead 100644
+index 9528890..bec08f2 100644
 --- a/apps/web/src/routes/+page.svelte
 +++ b/apps/web/src/routes/+page.svelte
-@@ -19,6 +19,7 @@
+@@ -1,5 +1,6 @@
+ <script lang="ts">
+ 	import AppHeader from '$lib/components/AppHeader.svelte';
++	import AskPanel from '$lib/components/AskPanel.svelte';
+ 	import MobileTabbar from '$lib/components/MobileTabbar.svelte';
+ 	import GlobalSearch from '$lib/components/GlobalSearch.svelte';
+ 	import Icon from '$lib/components/Icon.svelte';
+@@ -19,6 +20,7 @@
  	import PasscodeModal from '$lib/components/modals/PasscodeModal.svelte';
  	import { archiveStore } from '$lib/stores/archive.svelte';
  	import { ui } from '$lib/ui/ui.svelte';
@@ -7355,7 +7749,7 @@ index 9528890..3879ead 100644
  	import { fadeIn, fadeOut, popIn, popOut, sheetIn, sheetOut } from '$lib/ui/motion';
  
  	const profile = $derived(archiveStore.selectedPersonProfile);
-@@ -98,10 +99,10 @@
+@@ -98,10 +100,10 @@
  			<span class="notice-text">{archiveStore.warnings.join(' · ')}</span>
  			{#if archiveStore.sourceKind === 'local-file'}
  				<button type="button" class="link notice-action" onclick={() => archiveStore.openModal('drop-file')}>
@@ -7368,7 +7762,7 @@ index 9528890..3879ead 100644
  				<Icon name="close" size={14} />
  			</button>
  		</div>
-@@ -112,7 +113,7 @@
+@@ -112,7 +114,7 @@
  			{#if !archiveStore.bundle}
  				<div class="boot">
  					<Icon name="spinner" size={18} spin />
@@ -7377,7 +7771,7 @@ index 9528890..3879ead 100644
  				</div>
  			{:else}
  				{#key archiveStore.bundle.archiveId + archiveStore.bundle.generatedAt}
-@@ -124,14 +125,14 @@
+@@ -124,14 +126,14 @@
  						{#await loadAtlas(atlasAttempt)}
  							<div class="boot boot--late">
  								<Icon name="spinner" size={18} spin />
@@ -7395,7 +7789,7 @@ index 9528890..3879ead 100644
  							</div>
  						{/await}
  					{:else if archiveStore.activeView === 'timeline'}
-@@ -158,7 +159,7 @@
+@@ -158,11 +160,15 @@
  </div>
  
  {#if ui.searchOpen}
@@ -7404,6 +7798,14 @@ index 9528890..3879ead 100644
  		<GlobalSearch mode="sheet" />
  	</div>
  {/if}
+ 
++{#if archiveStore.sourceKind === 'family'}
++	<AskPanel />
++{/if}
++
+ {#if archiveStore.modalState === 'drop-file'}
+ 	<LocalFileSheet />
+ {:else if archiveStore.modalState === 'submit-document'}
 diff --git a/apps/web/test/tree-in-laws.test.ts b/apps/web/test/tree-in-laws.test.ts
 new file mode 100644
 index 0000000..f0ddc8c
